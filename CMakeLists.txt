@@ -6,8 +6,8 @@ else()
 	set(ARCH_FLAGS "native")
 endif()
 
-# Variant of the build (one per build): ANTI (antichess) or ATOMIC (atomic, executable
-# solver_atomic, no Watkins proof tables and LosingLoeser)
+# Variant of the build (one per build): ANTI (antichess, executable solver_antichess) or
+# ATOMIC (atomic, executable solver_atomic, no Watkins proof tables and LosingLoeser).
 set(SOLVER_VARIANT "ANTI" CACHE STRING "Variant: ANTI or ATOMIC")
 set_property(CACHE SOLVER_VARIANT PROPERTY STRINGS ANTI ATOMIC)
 if(NOT SOLVER_VARIANT MATCHES "^(ANTI|ATOMIC)$")
@@ -18,7 +18,7 @@ if(SOLVER_VARIANT STREQUAL "ATOMIC")
 	set(SOLVER_EXE_NAME "solver_atomic")
 	set(SOLVER_VARIANT_NAME "Atomic")
 else()
-	set(SOLVER_EXE_NAME "solver")
+	set(SOLVER_EXE_NAME "solver_antichess")
 	set(SOLVER_VARIANT_NAME "Antichess")
 endif()
 string(TOLOWER ${SOLVER_VARIANT_NAME} SOLVER_VARIANT_ID)
@@ -68,8 +68,24 @@ if(WITH_TESTS)
 endif()
 
 find_package(Qt6 COMPONENTS ${QT_COMPONENTS} Core5Compat QUIET)
+# Prefix of the Qt targets: Qt6::Core / Qt5::Core (Qt 5.14 has no versionless Qt::Core)
+set(QT Qt6)
 if(NOT Qt6_FOUND)
-	find_package(Qt5 5.15 REQUIRED COMPONENTS ${QT_COMPONENTS})
+	set(QT Qt5)
+	find_package(Qt5 5.14 REQUIRED COMPONENTS ${QT_COMPONENTS})
+	# Qt 5 headers use stdext::make_checked_array_iterator with MSVC, which recent MSVC STLs
+	# (VS 2026) no longer have: then a small replacement is force-included
+	if(MSVC)
+		include(CheckCXXSourceCompiles)
+		check_cxx_source_compiles("
+			#include <iterator>
+			int main() { int a[1] = { 0 }; return *stdext::make_checked_array_iterator(a, 1); }"
+			HAVE_STDEXT_CHECKED_ITERATOR)
+		if(NOT HAVE_STDEXT_CHECKED_ITERATOR)
+			message(STATUS "MSVC STL without stdext iterators: force-including qt5_stdext_shim.h")
+			add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/FI${CMAKE_CURRENT_SOURCE_DIR}/projects/qt5_stdext_shim.h>")
+		endif()
+	endif()
 endif()
 
 include(GNUInstallDirs)
@@ -250,9 +266,9 @@ target_include_directories(lib PUBLIC
 	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/projects/lib/components/json/src>
 )
 
-target_link_libraries(lib Qt::Core)
+target_link_libraries(lib ${QT}::Core)
 if(Qt6_FOUND)
-	target_link_libraries(lib Qt::Core5Compat)
+	target_link_libraries(lib Qt6::Core5Compat)
 endif()
 
 add_executable(gui
@@ -346,16 +362,16 @@ target_include_directories(gui PRIVATE
 	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/projects/gui/src>
 )
 
-target_link_libraries(gui Qt::Core Qt::Widgets Qt::Gui Qt::Concurrent Qt::Svg Qt::PrintSupport)
+target_link_libraries(gui ${QT}::Core ${QT}::Widgets ${QT}::Gui ${QT}::Concurrent ${QT}::Svg ${QT}::PrintSupport)
 if(Qt6_FOUND)
-	target_link_libraries(gui Qt::Core5Compat)
+	target_link_libraries(gui Qt6::Core5Compat)
 endif()
 target_link_libraries(gui lib)
 
 if(WITH_TESTS)
 	macro(add_unit_test test_name test_src)
 		add_executable(test_${test_name} ${test_src})
-		target_link_libraries(test_${test_name} Qt::Core Qt::Concurrent Qt::Test)
+		target_link_libraries(test_${test_name} ${QT}::Core ${QT}::Concurrent ${QT}::Test)
 		target_link_libraries(test_${test_name} lib)
 		target_compile_definitions(test_${test_name} PRIVATE CUTECHESS_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/projects/lib/tests/data")
 		add_test(test_${test_name} test_${test_name})

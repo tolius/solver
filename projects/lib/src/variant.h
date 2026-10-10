@@ -20,6 +20,7 @@ namespace variant
 	constexpr const char* APP_NAME = "Solver Atomic"; // also the name of the settings file
 	// Watkins proof tables and LosingLoeser exist for antichess only
 	constexpr bool HAS_WATKINS = false;
+	constexpr const char* ENGINE_TAG = "atomic";
 #else
 	constexpr bool is_atomic = false;
 	constexpr const char* NAME = "antichess";
@@ -27,10 +28,9 @@ namespace variant
 	constexpr const char* NNUE_PREFIX = "antichess-";
 	constexpr const char* APP_NAME = "Solver";
 	constexpr bool HAS_WATKINS = true;
+	constexpr const char* ENGINE_TAG = "antichess";
 #endif
-	// Word in the name of an engine built for this variant ("Fairy-Stockfish atomic 081026");
-	// antichess engines have no such word
-	constexpr const char* ENGINE_TAG = "atomic";
+	constexpr bool ENGINE_VARIANT_OPTIONAL = !is_atomic;
 
 	// Pieces of the complete DTW tablebase (antichess: all 2-4-piece tables, atomic: all
 	// 3-5-piece tables). Positions with up to TB_PIECES pieces are solved by the tablebase;

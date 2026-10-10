@@ -644,15 +644,23 @@ void Evaluation::onEngineReady()
 
 	engine->newGame(Chess::Side::NoSide, opponent, board_.get());
 	//?? waiting here?
-	engine_name = engine->name();
+	QString full_name = engine->name();
+	QStringList words = full_name.split(' ');
+	QString engine_variant;
+	auto ENGINE_TAG = QLatin1String(variant::ENGINE_TAG);
+	if (words.size() >= 3) {
+		if (words[words.size() - 2] == ENGINE_TAG) {
+			engine_variant = variant::ENGINE_TAG;
+			words.removeAt(words.size() - 2);
+		}
+	}
+	engine_name = words.join(' ');
 	ui->label_Engine->setText(engine_name);
-	// An engine for another variant probes the wrong tablebases: "Fairy-Stockfish atomic 081026"
-	// is for atomic, an engine without "atomic" in its name for antichess
-	bool is_atomic_engine = engine_name.split(' ').contains(variant::ENGINE_TAG);
-	if (is_atomic_engine != variant::is_atomic) {
+	bool is_right_variant = (engine_variant.isEmpty() && variant::ENGINE_VARIANT_OPTIONAL) || engine_variant == ENGINE_TAG;
+	if (!is_right_variant) {
 		ui->label_EngineVersion->setText("(wrong variant)");
 		QMessageBox::critical(this, tr("Engine Error"),
-		    tr("The engine \"%1\" is not for %2.\n\nPlease select another engine in settings.").arg(engine_name).arg(variant::NAME));
+		    tr("The engine \"%1\" is not for %2.\n\nPlease select another engine in settings.").arg(full_name).arg(variant::NAME));
 		engine->quit();
 		engine->deleteLater();
 		engine = nullptr;

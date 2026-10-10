@@ -81,3 +81,7 @@ CMakeLists.txt.user
 
 # Installation packages
 dist/linux/package
+
+# CMake presets and their build folders
+CMakePresets.json
+out/
