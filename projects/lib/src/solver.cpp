@@ -850,13 +850,13 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 	shared_ptr<Position> position;
 	shared_ptr<StateInfo> state;
 	size_t num_pieces = board->numPieces();
-	bool is_endgame = (num_pieces <= 4);
-	if (!is_endgame && !to_copy_solution && num_pieces == 5) {
+	bool is_endgame = (num_pieces <= variant::TB_PIECES);
+	if (!is_endgame && !to_copy_solution && num_pieces == variant::TB_PIECES + 1) {
 		tie(position, state) = boardToPosition(board);
 		is_endgame = is_endgame_available(position);
 	}
-	if (solver_move && info.to_force_solver && info.alt_steps < max_alt_steps && !is_endgame && num_pieces > 4 + 1) {
-		// By default we do not use the solver move if there's a chance that it will lead to a very difficult endgame (num pieces <= 4 + 1)
+	if (solver_move && info.to_force_solver && info.alt_steps < max_alt_steps && !is_endgame && num_pieces > variant::TB_PIECES + 1) {
+		// By default we do not use the solver move if there's a chance that it will lead to a very difficult endgame (num pieces <= TB_PIECES + 1)
 		best_move = get_saved();
 		if (!best_move)
 			best_move = solver_move;
@@ -963,7 +963,7 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 			MessageType::info);
 	}
 	if ((is_endgame && !evaluate_endgames
-			&& (num_pieces <= 4 || (num_pieces == 5 && !to_copy_solution && best_move->score() > endgame5_score_limit)))
+			&& (num_pieces <= variant::TB_PIECES || (num_pieces == variant::TB_PIECES + 1 && !to_copy_solution && best_move->score() > endgame5_score_limit)))
 		|| (info.is_alt() && info.alt_steps >= max_alt_steps))
 		move.set_score((is_endgame && to_copy_solution && best_move->score() == DRAW_EG) ? DRAW_EG : best_move->score() - 1);
 	else

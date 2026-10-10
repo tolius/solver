@@ -254,7 +254,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 		if (!moves.empty())
 		{
 			size_t num_pieces = board->numPieces();
-			if (num_pieces <= 4)
+			if (num_pieces <= variant::TB_PIECES)
 			{
 				using namespace egtb;
 				v_num_overridden_TBs++;
@@ -298,10 +298,10 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 				{
 					board->makeMove(move);
 					size_t num_next_pieces = board->numPieces();
-					if (num_next_pieces > 4)
+					if (num_next_pieces > variant::TB_PIECES)
 					{
-						bool is_4_pieces = false;
-						if (num_next_pieces == 5 && next_score == UNKNOWN_SCORE)
+						bool is_tb = false;
+						if (num_next_pieces == variant::TB_PIECES + 1 && next_score == UNKNOWN_SCORE)
 						{
 							// Check if all the following positions are from TB
 							auto [next_moves, _] = get_endgame_moves(board);
@@ -309,13 +309,13 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 							{
 								board->makeMove(m.move(board));
 								size_t num_pieces = board->numPieces();
-								is_4_pieces = (num_next_pieces == 4);
+								is_tb = (num_pieces <= variant::TB_PIECES);
 								board->undoMove();
-								if (!is_4_pieces)
+								if (!is_tb)
 									break;
 							}
 						}
-						if (is_4_pieces)
+						if (is_tb)
 						{
 							if (move_score >= MATE_VALUE) {
 								emit Message(QString("Incorrect EG score: %1! %2").arg(move_score).arg(get_move_stack(board)), MessageType::error);
@@ -391,7 +391,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 			/// EGTB
 			to_save = false;
 			size_t num_pieces = board->numPieces();
-			if (num_pieces <= 4)
+			if (num_pieces <= variant::TB_PIECES)
 			{
 				using namespace egtb;
 				auto [pos, st] = boardToPosition(board);

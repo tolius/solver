@@ -1024,9 +1024,9 @@ void MainWindow::showAboutDialog()
 			"with <a href=\"https://github.com/Tvangeste/dictzip-win32/tree/bb996c999e9f437b1abb98d941a0a7a98ba82f67\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">"
 			"Tvangeste's tweaks</span></a> (modified)</div>";
-	html += "<div>&bull; Using <a href=\"https://github.com/madler/zlib/tree/643e17b7498d12ab8d15565662880579692f769d\">"
+	html += "<div>&bull; Using <a href=\"https://github.com/zlib-ng/zlib-ng/tree/2.3.3\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">"
-			"zlib 1.3.0.1</span></a></div>";
+			"zlib-ng 2.3.3</span></a></div>";
 	html += tr("<p>Running on %1/%2</p>").arg(QSysInfo::prettyProductName()).arg(QSysInfo::currentCpuArchitecture());
 	html += "<p>Copyright 2024 Tolius</p>";
 	html += "<p>This is free software; see the source for copying conditions. "

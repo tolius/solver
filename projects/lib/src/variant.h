@@ -1,6 +1,7 @@
 #ifndef SOLVER_VARIANT_H
 #define SOLVER_VARIANT_H
 
+#include <cstddef>
 #include <cstdint>
 
 // Variant of the build, chosen at compile time (CMake SOLVER_VARIANT): ANTI (antichess)
@@ -30,6 +31,11 @@ namespace variant
 	// Word in the name of an engine built for this variant ("Fairy-Stockfish atomic 081026");
 	// antichess engines have no such word
 	constexpr const char* ENGINE_TAG = "atomic";
+
+	// Pieces of the complete DTW tablebase (antichess: all 2-4-piece tables, atomic: all
+	// 3-5-piece tables). Positions with up to TB_PIECES pieces are solved by the tablebase;
+	// with TB_PIECES + 1 pieces only if that table is there (some antichess 5-piece tables).
+	constexpr size_t TB_PIECES = is_atomic ? 5 : 4;
 
 	// Key of the variant in the .spec file of a solution; a missing key means antichess
 	// (files created before atomic support)

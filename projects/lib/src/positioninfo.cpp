@@ -621,7 +621,7 @@ bool init_EGTB()
 			if (extension == TB_Reader::file_extension_compressed)
 			{
 				string tb_name = path.stem().generic_string();
-				if (tb_name.length() > 5)
+				if (tb_name.length() > variant::TB_PIECES + 1)
 					special_endgames.insert(tb_name);
 			}
 		}

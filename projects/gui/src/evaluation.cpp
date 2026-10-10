@@ -615,7 +615,7 @@ void Evaluation::setEngine(const QString* filename)
 	engine->setOption("Hash", engine_hash);
 	// engine->setOption("UCI_Variant", "antichess");
 	engine->setOption("SyzygyPath", path_egtb);
-	engine->setOption("SyzygyProbeLimit", variant::is_atomic ? 5 : 4); // atomic: complete 5-piece tables
+	engine->setOption("SyzygyProbeLimit", int(variant::TB_PIECES)); // the engine probes the DTW tables up to this limit
 	/// Connections
 	connect(engine, SIGNAL(ready()), this, SLOT(onEngineReady()));
 	connect(engine, SIGNAL(infoMessage(const QString&)), this, SLOT(onEngineInfo(const QString&)));
@@ -669,7 +669,7 @@ void Evaluation::onEngineReady()
 			bool ok;
 			int num = str_num.toInt(&ok);
 			if (ok && variant::is_atomic) {
-				engine_version = (num >= 261008) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB
+				engine_version = (num >= 261010) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
 				engine_name = engine_name.left(i + 1) + str_num;
 				ui->label_Engine->setText(engine_name);
 			}
