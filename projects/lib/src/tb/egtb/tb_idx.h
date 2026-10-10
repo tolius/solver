@@ -49,8 +49,12 @@ struct PairsData
 struct TBTable
 {
     static constexpr int Sides = 2;
-#ifdef USE_FAIRY_SF
+#if defined(USE_FAIRY_SF) && defined(ATOMIC)
+    static constexpr std::string_view variant = "atomic";
+#elif defined(USE_FAIRY_SF)
     static constexpr std::string_view variant = "antichess";
+#elif defined(ATOMIC)
+    static constexpr Variant variant = ATOMIC_VARIANT;
 #else
     static constexpr Variant variant = ANTI_VARIANT;
 #endif
@@ -74,7 +78,8 @@ struct TBTable
     const PairsData* get(int stm, int f) const {
         return &items[stm % Sides][hasPawns ? f : 0];
     }
-    uint64_t get_idx(const Position& pos/*, bool* is_inversion = nullptr*/) const;
+    // is_mirrored (optional): set if the squares were flipped horizontally (files a <-> h)
+    uint64_t get_idx(const Position& pos, bool* is_mirrored = nullptr) const;
     uint64_t size() const;
     std::string size_info() const;
 };

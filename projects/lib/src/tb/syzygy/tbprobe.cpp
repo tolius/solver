@@ -771,6 +771,8 @@ class TBTables {
 
 #if defined(ANTI)
     static constexpr int Size = 1 << 15; // 32K table, indexed by key's 15 lsb
+#elif defined(ATOMIC)
+    static constexpr int Size = 1 << 14; // 16K table, indexed by key's 14 lsb
 #else
     static constexpr int Size = 1 << 12; // 4K table, indexed by key's 12 lsb
 #endif
@@ -1886,8 +1888,14 @@ Ret result_to_score(Value value) {
 
     if (value > 0)
         return Type == WDL ? Ret(WDLWin) : Ret(1);
+    // Atomic DTZ: the magnitude only, probe_dtz() multiplies by sign_of(wdl) as for
+    // values read from a table (Ret(-1) made a mated side's DTZ +1).
     else if (value < 0)
+#ifdef ATOMIC
+        return Type == WDL ? Ret(WDLLoss) : Ret(1);
+#else
         return Type == WDL ? Ret(WDLLoss) : Ret(-1);
+#endif
     else
         return Ret(WDLDraw);
 }

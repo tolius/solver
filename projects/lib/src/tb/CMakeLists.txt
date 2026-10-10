@@ -85,6 +85,6 @@ target_compile_definitions(${PROJECT_NAME}
 )
 
 target_link_libraries(${PROJECT_NAME}
-	$<TARGET_OBJECTS:dictzip>
+	dictzip # with zlib-ng (linked by dictzip)
 )
 set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 17)

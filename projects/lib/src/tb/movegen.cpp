@@ -300,6 +300,13 @@ namespace {
             // An en passant capture can be an evasion only if the checking piece
             // is the double pushed pawn and so is in the target. Otherwise this
             // is a discovery check and we are forced to do otherwise.
+            // (Atomic: legal() checks the captures. target doesn't contain a
+            // checking pawn next to our king, but capturing it en passant explodes
+            // only the squares around the ep square; an explosion may also resolve
+            // a discovered check.)
+#ifdef ATOMIC
+            if (V != ATOMIC_VARIANT)
+#endif
             if (Type == EVASIONS && !(target & (pos.ep_square() - Up)))
                 return moveList;
 

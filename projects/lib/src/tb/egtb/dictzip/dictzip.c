@@ -39,8 +39,6 @@
          _a < _b ? _a : _b; })
 #endif
 
-int fileno(FILE *stream);
-
 static void xfwrite(
    const void *ptr, size_t size, size_t nmemb,
    FILE * stream)

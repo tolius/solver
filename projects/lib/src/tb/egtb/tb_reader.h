@@ -74,8 +74,9 @@ namespace egtb
 		uint16_t read_flags(DZ_Header header, bool is_compressed) const;
 		void error(const std::string& text, bool throw_exception = true) const;
 
-		std::tuple<size_t, bool> board_to_index(const Position& board) const;
-		size_t board_to_key(const Position& board, bool is_ep = false) const;
+		// is_mirrored (optional): set if get_idx() flipped the board horizontally
+		std::tuple<size_t, bool> board_to_index(const Position& board, bool* is_mirrored = nullptr) const;
+		size_t board_to_key(const Position& board, bool is_ep = false, bool* is_mirrored = nullptr) const;
 		void read_val_12bit(char* p_bytes, size_t key, const char* p_data) const;
 		val_dtz read_one(size_t key, bool is_compressed = true);
 		val_dtz load_one(const char* tb_bytes, bool is_compressed, bool val_big) const;

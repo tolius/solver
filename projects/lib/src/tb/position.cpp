@@ -945,6 +945,12 @@ bool Position::legal(Move m) const {
   // Atomic and atomic960 normal (non-castling), en passant, and promotion moves
   if (is_atomic() && type_of(m) != CASTLING)
   {
+      // The generator skips captures next to our king, but not en passant
+      // captures (the target square is empty): they would explode our king,
+      // also when the kings are adjacent
+      if (   capture(m)
+          && (attacks_bb(KING, to, 0) & square<KING>(us)))
+          return false;
       if (kings_adjacent(m))
           return true;
       if (capture(m))
@@ -953,7 +959,6 @@ bool Position::legal(Move m) const {
           Square capsq = type_of(m) == ENPASSANT ? make_square(file_of(to), rank_of(from)) : to;
           Bitboard blast = attacks_bb(KING, to, 0) & (pieces() ^ pieces(PAWN));
 
-          assert(!(blast & square<KING>(us)));
           if (blast & square<KING>(~us))
               return true;
           Bitboard b = pieces() ^ ((blast | capsq) | from);
@@ -2767,8 +2772,13 @@ void Position::reset()
   auto st = this->st;
   std::memset(this, 0, sizeof(Position));
   std::fill_n(&pieceList[0][0], sizeof(pieceList) / sizeof(Square), SQ_NONE);
+#ifdef ATOMIC
+  this->subvar = ATOMIC_VARIANT;
+  this->var = main_variant(ATOMIC_VARIANT);
+#else
   this->subvar = ANTI_VARIANT;
   this->var = main_variant(ANTI_VARIANT);
+#endif
   this->st = st;
   this->thisThread = Threads.main();
 }

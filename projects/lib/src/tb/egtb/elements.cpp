@@ -1,6 +1,7 @@
 #include "elements.h"
 
 #include "../syzygy/tbprobe.h"
+#include "../movegen.h"
 //#include "../thread.h"
 
 #include <iostream>
@@ -92,7 +93,46 @@ bool is_ep_position(const Position& pos)
 		return false;
 }
 
-#ifdef USE_FAIRY_SF
+#if defined(ATOMIC) && defined(USE_FAIRY_SF)
+// Game end for the side to move (atomic in Fairy-Stockfish: the king is a pseudo-royal
+// commoner, and an exploded king is an extinction). Checkmate as in
+// Position::stalemate_value(): no legal moves and our king is attacked and not next to
+// the opponent's king. Stalemate is a draw.
+bool is_atomic_win(const Position& pos)
+{
+	return !pos.count<COMMONER>(~pos.side_to_move()); // the opponent's king has exploded
+}
+bool is_atomic_loss(const Position& pos)
+{
+	if (is_atomic_win(pos))
+		return false;
+	return !pos.count<COMMONER>(pos.side_to_move()) // our king has exploded
+		|| (MoveList<LEGAL>(pos).size() == 0 && pos.stalemate_value() == -VALUE_MATE); // checkmate
+}
+bool is_atomic_end(const Position& pos)
+{
+	return is_atomic_win(pos) || is_atomic_loss(pos);
+}
+#elif defined(ATOMIC)
+// Game end for the side to move (atomic). Both kings are on the board in every
+// table position, so these only happen after a move: a capture that explodes a
+// king, or a checkmate. Stalemate is a draw (the Syzygy WDL is 0).
+bool is_atomic_win(const Position& pos)
+{
+	return pos.is_atomic_win(); // the opponent's king has exploded
+}
+bool is_atomic_loss(const Position& pos)
+{
+	if (pos.is_atomic_win())
+		return false;
+	return pos.is_atomic_loss() // our king has exploded
+		|| (pos.checkers() && MoveList<LEGAL>(pos).size() == 0); // checkmate
+}
+bool is_atomic_end(const Position& pos)
+{
+	return is_atomic_win(pos) || is_atomic_loss(pos);
+}
+#elif defined(USE_FAIRY_SF)
 Value get_anti_res(const Position& pos)
 {
 	Value res = VALUE_NONE;
@@ -116,9 +156,35 @@ bool is_anti_end(const Position& pos)
 	return res == VALUE_MATE || res == -VALUE_MATE || MoveList<LEGAL>(pos).size() == 0;
 }
 #else
-inline bool is_anti_win(const Position& pos)
+// Whether the side to move has a legal move, without generating the move list.
+// In antichess all pseudo-legal moves are legal (Position::legal()), and the move
+// generator only restricts them to captures if there is one.
+static bool has_any_move(const Position& pos)
 {
-	return pos.is_anti_win() || MoveList<LEGAL>(pos).size() == 0;
+	const Color us = pos.side_to_move();
+	const Bitboard ours = pos.pieces(us), occupied = pos.pieces();
+	const Bitboard pawns = pos.pieces(us, PAWN);
+	const Square ep_square = pos.ep_square();
+	if (ep_square != SQ_NONE && (pawn_attacks_bb(~us, ep_square) & pawns))
+		return true;
+	Bitboard pawn_moves = us == WHITE
+		? (shift<NORTH>(pawns) & ~occupied) | (pawn_attacks_bb<WHITE>(pawns) & pos.pieces(BLACK))
+		: (shift<SOUTH>(pawns) & ~occupied) | (pawn_attacks_bb<BLACK>(pawns) & pos.pieces(WHITE));
+	if (pawn_moves)
+		return true;
+	for (Bitboard b = ours & ~pawns; b; )
+	{
+		Square s = pop_lsb(&b);
+		if (attacks_bb(type_of(pos.piece_on(s)), s, occupied) & ~ours)
+			return true;
+	}
+	return false;
+}
+
+bool is_anti_win(const Position& pos)
+{
+	assert(has_any_move(pos) == (MoveList<LEGAL>(pos).size() > 0));
+	return pos.is_anti_win() || !has_any_move(pos);
 }
 bool is_anti_loss(const Position& pos)
 {

@@ -18,7 +18,11 @@ using namespace std::placeholders;
 namespace egtb
 {
 fs::path TB_Reader::egtb_path;
+#ifdef ATOMIC
+string TB_Reader::file_extension_compressed = DTZ101_AS_DRAW ? ".at2" : ALWAYS_SAVE_DTZ ? ".at0" : ".at1";
+#else
 string TB_Reader::file_extension_compressed = DTZ101_AS_DRAW ? ".an2" : ALWAYS_SAVE_DTZ ? ".an0" : ".an1";
+#endif
 map<string, shared_ptr<TB_Reader>> TB_Reader::tb_cache;
 bool TB_Reader::auto_load = true;
 
@@ -149,6 +153,11 @@ void TB_Reader::init_idx(const vector<char>& idx_data)
 		ss << "wrong idx data size: " << tbtable->header_size;
 		error(ss.str());
 	}
+#ifdef ATOMIC
+	// Atomic tables have white = the side named first (see TBTable_init())
+	if (tbtable->lead_color != WHITE)
+		error("wrong lead color");
+#endif
 
 	/// Size
 	this->size = tbtable->size();
@@ -174,18 +183,28 @@ uint16_t TB_Reader::read_flags(DZ_Header header, bool is_compressed) const
 	return flags;
 }
 
-tuple<size_t, bool> TB_Reader::board_to_index(const Position& board) const
+tuple<size_t, bool> TB_Reader::board_to_index(const Position& board, bool* is_mirrored) const
 {
 	bool is_ep = is_ep_position(board);
-	size_t key = board_to_key(board, is_ep);
+	size_t key = board_to_key(board, is_ep, is_mirrored);
 	return { key, is_ep };
 }
 
-size_t TB_Reader::board_to_key(const Position& board, bool is_ep) const
+size_t TB_Reader::board_to_key(const Position& board, bool is_ep, bool* is_mirrored) const
 {
-	size_t key = tbtable->get_idx(board);
+	bool mirrored = false;
+	size_t key = tbtable->get_idx(board, &mirrored);
 	if (is_ep)
-		key += size2 * board.ep_square();
+	{
+		// get_idx() flips the board horizontally if needed, so the ep square must be
+		// flipped too. Otherwise a position and its mirror image with a different
+		// ep square, e.g. 8/8/8/8/1Pp3Pp/8/8/8 b - g3 and 8/8/8/8/pP3pP1/8/8/8 b - g3,
+		// get the same key.
+		Square ep_square = board.ep_square();
+		key += size2 * (mirrored ? flip_file(ep_square) : ep_square);
+	}
+	if (is_mirrored)
+		*is_mirrored = mirrored;
 	return key;
 }
 
@@ -206,15 +225,16 @@ void TB_Reader::read_val_12bit(char* p_bytes, size_t key, const char* p_data) co
 		p_bytes[0] = ((p_data[0] & 8) ? 0xF0 : 0x00) | (p_data[0] & 0x0F);
 		p_bytes[1] = reinterpret_cast<const uint8_t&>(p_data[1]);
 	}
-	if (p_bytes[0] == (B12_DRAW >> 8) && p_bytes[1] == (B12_DRAW & 0xFF)) {
+	const uint8_t lo = reinterpret_cast<const uint8_t&>(p_bytes[1]);
+	if (p_bytes[0] == (B12_DRAW >> 8) && lo == (B12_DRAW & 0xFF)) {
 		p_bytes[0] = DRAW >> 8;
 		p_bytes[1] = DRAW & 0xFF;
 	}
-	else if (p_bytes[0] == (B12_NONE >> 8) && p_bytes[1] == (B12_NONE & 0xFF)) {
+	else if (p_bytes[0] == (B12_NONE >> 8) && lo == (B12_NONE & 0xFF)) {
 		p_bytes[0] = NONE >> 8;
 		p_bytes[1] = NONE & 0xFF;
 	}
-	else if (p_bytes[0] == (B12_EMPTY >> 8) && p_bytes[1] == (B12_EMPTY & 0xFF)) {
+	else if (p_bytes[0] == (B12_EMPTY >> 8) && lo == (B12_EMPTY & 0xFF)) {
 		p_bytes[0] = EMPTY >> 8;
 		p_bytes[1] = EMPTY & 0xFF;
 	}
@@ -296,9 +316,16 @@ val_dtz TB_Reader::load_one(const char* tb_bytes, bool is_compressed, bool val_b
 
 val_dtz TB_Reader::probe_one(Position& board)
 {
-	if (is_anti_win(board))
+	// Value 0: a game end, recognized here, not read (the compressed files store 0 for
+	// draws). Antichess: no pieces or no moves left, a win; atomic: checkmated, a loss.
+	if (is_game_win(board))
 		return { 0, 0 };
-	assert(!is_anti_loss(board));
+#ifdef ATOMIC
+	if (is_game_loss(board))
+		return { 0, 0 };
+#else
+	assert(!is_game_loss(board));
+#endif
 
 	int16_t val;
 	uint8_t dtz;
@@ -344,9 +371,16 @@ val_dtz TB_Reader::probe_one(Position& board)
 
 tuple<bool, int16_t, uint8_t> TB_Reader::probe_tb(Position& board)
 {
-	if (is_anti_win(board))
+	if (is_game_win(board))
 		return { false, 0, 0 };
-	assert(!is_anti_loss(board));
+#ifdef ATOMIC
+	if (is_game_loss(board)) // checkmated, see probe_one()
+		return { false, 0, 0 };
+#else
+	assert(!is_game_loss(board));
+#endif
+	if (is_bare_kings(board))
+		return { false, DRAW, 0 };
 
 	string tb_name = board_to_name(board);
 	auto it_tb = tb_cache.find(tb_name);
@@ -389,8 +423,8 @@ tuple<bool, int16_t, uint8_t> TB_Reader::probe_tb(Position& board)
 
 tuple<bool, int16_t, uint8_t> TB_Reader::probe_ep(Position& board)
 {
-	if (is_anti_end(board))
-		error("probe_ep: is_anti_end for " + board.fen());
+	if (is_game_end(board))
+		error("probe_ep: is_game_end for " + board.fen());
 	/// Get score
 	int16_t val;
 	uint8_t dtz;
@@ -410,13 +444,13 @@ tuple<bool, int16_t, uint8_t> TB_Reader::probe_ep(Position& board)
 		bool is_zeroing = is_capture || type_of(board.moved_piece(m)) == PAWN;
 		StateInfo st;
 		board.do_move(m, st);
-#ifdef USE_FAIRY_SF
+#if defined(USE_FAIRY_SF) && !defined(ATOMIC)
 		Value res = get_anti_res(board);
 		bool is_loss = (res == -VALUE_MATE);
 		bool is_win = !is_loss && (res == VALUE_MATE || MoveList<LEGAL>(board).size() == 0);
 #else
-		bool is_win = is_anti_win(board);
-		bool is_loss = !is_win && board.is_anti_loss();
+		bool is_win = is_game_win(board);
+		bool is_loss = !is_win && is_game_loss(board);
 #endif
 		if (is_loss)
 		{

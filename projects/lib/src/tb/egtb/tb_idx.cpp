@@ -335,6 +335,14 @@ void TBTable_init(TBTable& e, const Position& pos, const uint8_t*& data)
     {
         set(e, data);
 
+        // Antichess only (as in tbprobe.cpp: the pawnless files are shared by
+        // giveaway and suicide and may store the other color first). Atomic files
+        // store white = stronger side like chess, and the recalculation breaks:
+        // Position::set(code) takes the second 'K' as the start of the weaker side,
+        // so "KQvRK" (KQvKR in file order) became KQvK, the keys were swapped, all
+        // positions were encoded color-flipped and different positions got the
+        // same index (e.g. 8/8/8/2k5/8/8/K7/Q1r5 b and 8/8/8/2k5/8/8/r7/Q1K5 b).
+#ifndef ATOMIC
         if (!e.hasPawns)
         {
             // Recalculate table key.
@@ -369,6 +377,7 @@ void TBTable_init(TBTable& e, const Position& pos, const uint8_t*& data)
 
             assert(e.key == key);
         }
+#endif
     }
 }
 
@@ -428,7 +437,7 @@ TBTable::TBTable(const std::string& code, const char* data)
 //
 //      idx = Binomial[1][s1] + Binomial[2][s2] + ... + Binomial[k][sk]
 //
-uint64_t TBTable::get_idx(const Position& pos/*, bool* is_inversion*/) const
+uint64_t TBTable::get_idx(const Position& pos, bool* is_mirrored) const
 {
     Square squares[PairsData::TBPIECES];
     Piece pieces[PairsData::TBPIECES];
@@ -515,9 +524,12 @@ uint64_t TBTable::get_idx(const Position& pos/*, bool* is_inversion*/) const
 
     // Now we map again the squares so that the square of the lead piece is in
     // the triangle A1-D1-D4.
-    if (file_of(squares[0]) > FILE_D)
+    const bool mirrored = file_of(squares[0]) > FILE_D;
+    if (mirrored)
         for (int i = 0; i < size; ++i)
             squares[i] ^= 7; // Horizontal flip: SQ_H1 -> SQ_A1
+    if (is_mirrored)
+        *is_mirrored = mirrored;
 
     // Encode leading pawns starting with the one with minimum MapPawns[] and
     // proceeding in ascending order.
