@@ -37,6 +37,7 @@ Results::Results(QWidget* parent)
 	//ui->scrollArea->setWidget(ui->widget_Solution);
 	ui->label_Info->setVisible(false);
 	ui->btn_SourceAuto->setChecked(true);
+	ui->btn_SourceWatkins->setVisible(variant::HAS_WATKINS);
 
 	using BtnSource = std::tuple<QToolButton*, EntrySource>;
 	std::list<BtnSource> btns = {

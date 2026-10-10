@@ -6,6 +6,7 @@ extern "C"
 
 #include "board/board.h"
 #include "board/boardfactory.h"
+#include "variant.h"
 
 #include <QStringList>
 
@@ -18,6 +19,25 @@ extern "C"
 using namespace std;
 using namespace std::chrono;
 using namespace Chess;
+
+
+#ifdef ATOMIC
+// LosingLoeser is an antichess engine and isn't linked in atomic builds: no results
+extern "C"
+{
+unsigned long long ll_required_ram(unsigned int) { return 0; }
+int ll_init_search(unsigned int, unsigned int, const unsigned short*, unsigned int) { return -1; }
+void ll_do_search(unsigned int* len_moves, MoveRes*, unsigned int, unsigned long long* tb_hits, unsigned int* len_main_line, unsigned short*)
+{
+	*len_moves = 0;
+	*tb_hits = 0;
+	*len_main_line = 0;
+}
+int ll_has_results() { return 0; }
+void ll_get_results(unsigned int* len_moves, MoveRes*, unsigned int, const unsigned short*, unsigned int) { *len_moves = 0; }
+void ll_clear_data() {}
+}
+#endif
 
 
 bool LLdata::empty() const
@@ -37,7 +57,7 @@ std::shared_ptr<LosingLoeser> LosingLoeser::instance()
 }
 
 LosingLoeser::LosingLoeser()
-	: board(BoardFactory::create("antichess"))
+	: board(BoardFactory::create(variant::NAME))
 	, max_moves(0)
 	, total_nodes(0)
 	, status(Status::idle)
@@ -64,7 +84,7 @@ std::vector<move_t> LosingLoeser::set_position(Chess::Board* ref_board)
 	}
 	//if (num_moves % 2 == 1)
 	//	moves.push_back(LL_NULL_MOVE);
-	board.reset(BoardFactory::create("antichess"));
+	board.reset(BoardFactory::create(variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (size_t i = 0; i < num_moves; i++)
 	{

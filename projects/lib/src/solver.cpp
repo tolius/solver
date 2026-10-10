@@ -88,7 +88,7 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	endgame5_score_limit = MATE_VALUE - limit_win; // -20  // MATE_VALUE - 0 --> to evaluate all known 5-men endgames
 	to_recheck_endgames = false;
 	rechecked_good_endgames = 0;
-	is_solver_Watkins = true;
+	is_solver_Watkins = variant::HAS_WATKINS;
 	//use_extended_solution_first = true;
 	to_save_extended_solution = true;
 	to_copy_only_moves = true;
@@ -133,7 +133,7 @@ Solver::~Solver()
 
 void Solver::init()
 {
-	board.reset(Chess::BoardFactory::create("antichess"));
+	board.reset(Chess::BoardFactory::create(variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (const auto& move : sol->opening)
 		board->makeMove(move);
@@ -390,7 +390,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	}
 	catch (stopProcessing e)
 	{
-		board.reset(Chess::BoardFactory::create("antichess"));
+		board.reset(Chess::BoardFactory::create(variant::NAME));
 		board->setFenString(board->defaultFenString());
 		for (const auto& move : sol->opening)
 			board->makeMove(move);
@@ -564,6 +564,21 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 	};
 
 	bool is_their_turn = (board->sideToMove() != our_color);
+	if (variant::is_atomic && is_their_turn)
+	{
+		// Atomic: the game ends right after our move (antichess: on our turn, see below).
+		// Note: after an explosion the board can still list moves, so check the result first.
+		auto result = board->result();
+		if (result.winner() == our_color) {
+			move->set_score(MATE_VALUE - 1);
+			update_max_move(MATE_VALUE - board->plyCount() % 2); // as on our next turn
+			return;
+		}
+		if (!result.isNone() && board->legalMoves().isEmpty()) {
+			move->set_score(DRAW_EG); // stalemate
+			return;
+		}
+	}
 	if (is_their_turn)
 	{
 		int16_t worst_score = MATE_VALUE;
@@ -1754,7 +1769,7 @@ std::list<MoveEntry> Solver::entries(Chess::Board* pos) const
 		return entries;
 
 	using namespace Chess;
-	shared_ptr<Board> temp_board(BoardFactory::create("antichess"));
+	shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
 	temp_board->setFenString(temp_board->defaultFenString());
 	for (const auto& move : sol->opening)
 		temp_board->makeMove(move);
@@ -1885,7 +1900,7 @@ std::vector<MoveInfo> Solver::moveList(Chess::Board* pos) const
 	auto& history = pos->MoveHistory();
 	moves.resize(history.size());
 	using namespace Chess;
-	shared_ptr<Board> temp_board(BoardFactory::create("antichess"));
+	shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
 	temp_board->setFenString(temp_board->defaultFenString());
 	int i = 0;
 	for (const auto& move : sol->opening) {

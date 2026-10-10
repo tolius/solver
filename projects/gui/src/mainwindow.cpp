@@ -768,7 +768,7 @@ void MainWindow::initSolutionGame()
 	if (!board->MoveHistory().isEmpty())
 		m_gameViewer->gotoFirstMove();
 
-	std::shared_ptr<Chess::Board> ref_board(Chess::BoardFactory::create("antichess"));
+	std::shared_ptr<Chess::Board> ref_board(Chess::BoardFactory::create(variant::NAME));
 	ref_board->setFenString(ref_board->defaultFenString());
 	for (auto& m : m_solution->openingMoves(true))
 		ref_board->makeMove(m);
@@ -784,7 +784,7 @@ void MainWindow::closeCurrentGame()
 void MainWindow::newGame()
 {
 	EngineManager* engineManager = CuteChessApplication::instance()->engineManager();
-	auto board = Chess::BoardFactory::create("antichess");
+	auto board = Chess::BoardFactory::create(variant::NAME);
 	auto pgn = new PgnGame();
 	auto game = new ChessGame(board, pgn);
 	game->setTimeControl(TimeControl("inf"));
@@ -856,7 +856,8 @@ void MainWindow::updateWindowTitle()
 QString MainWindow::windowListTitle() const
 {
 	//!! workaround
-	return m_solution ? tr("Solver: %1").arg(m_solution->nameToShow()) : "Solver";
+	QString app_name = QApplication::applicationName();
+	return m_solution ? tr("%1: %2").arg(app_name).arg(m_solution->nameToShow()) : app_name;
 
 	const TabData& gameData(m_tabs.at(m_tabBar->currentIndex()));
 
@@ -991,7 +992,7 @@ void MainWindow::mergeBooks()
 void MainWindow::showAboutDialog()
 {
 	QString html;
-	html += "<h3>" + QString("Solver %1").arg(CuteChessApplication::applicationVersion()) + "</h3>";
+	html += "<h3>" + QString("%1 %2").arg(CuteChessApplication::applicationName()).arg(CuteChessApplication::applicationVersion()) + "</h3>";
 	html += "<div>&bull; Using <a href=\"https://download.qt.io/archive/qt/5.15/5.15.2/\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">" +
 			tr("Qt %1</span></a></div>").arg(qVersion());
@@ -1004,12 +1005,14 @@ void MainWindow::showAboutDialog()
 	html += "<div>&bull; Using <a href=\"https://github.com/ddugovic/Stockfish/tree/146269195b1b6a5e9d1121d9fd5767668a48a2a6\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">"
 	        "Multi-Variant Stockfish</span></a> (modified)</div>";
-	html += "<div>&bull; Using <a href=\"https://github.com/niklasf/antichess-tree-server/tree/097dbbce7253151813b06d2e1ad0861ac4e5864f\">"
-	        "<span style=\"text-decoration: underline; color:#569de5;\">"
-	        "Library to query Watkins proof tables</span></a> (modified)</div>";
-	html += "<div>&bull; Using <a href=\"https://magma.maths.usyd.edu.au/~watkins/LOSING_CHESS/CombinedJan05.tar\">"
-	        "<span style=\"text-decoration: underline; color:#569de5;\">"
-	        "LosingLoeser by Mark Watkins</span></a> (modified)</div>";
+	if (variant::HAS_WATKINS) {
+		html += "<div>&bull; Using <a href=\"https://github.com/niklasf/antichess-tree-server/tree/097dbbce7253151813b06d2e1ad0861ac4e5864f\">"
+		        "<span style=\"text-decoration: underline; color:#569de5;\">"
+		        "Library to query Watkins proof tables</span></a> (modified)</div>";
+		html += "<div>&bull; Using <a href=\"https://magma.maths.usyd.edu.au/~watkins/LOSING_CHESS/CombinedJan05.tar\">"
+		        "<span style=\"text-decoration: underline; color:#569de5;\">"
+		        "LosingLoeser by Mark Watkins</span></a> (modified)</div>";
+	}
 	html += "<div>&bull; Using QSS templates of "
 			"<a href=\"https://qss-stock.devsecstudio.com/templates.php\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">DevSec Studio</span></a> (modified) and "
@@ -1031,7 +1034,7 @@ void MainWindow::showAboutDialog()
 	html += "<a href=\"https://antichess.onrender.com\"><span style=\"text-decoration: underline; color:#569de5;\">"
 			"antichess.onrender.com</span></a><br>";
 
-	QMessageBox::about(this, tr("About Solver"), html);
+	QMessageBox::about(this, tr("About %1").arg(CuteChessApplication::applicationName()), html);
 }
 
 void MainWindow::lockCurrentGame()
@@ -1238,7 +1241,8 @@ void MainWindow::openSolution(QModelIndex index, SolutionItem* item)
 	if (m_solutionsWidget)
 		m_solutionsWidget->setEnabled(true);
 
-	setWindowTitle(m_solution ? tr("Solver: %1").arg(m_solution->nameToShow()) : "Solver");
+	QString app_name = QApplication::applicationName();
+	setWindowTitle(m_solution ? tr("%1: %2").arg(app_name).arg(m_solution->nameToShow()) : app_name);
 }
 
 void MainWindow::importSolution(const std::filesystem::path& filepath)

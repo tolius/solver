@@ -433,8 +433,9 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 					bool to_add_tb = !TO_CHECK_TB;
 					if (TO_CHECK_TB)
 					{
-						if (prev_move_score + 1 != MATE_VALUE - tb_val / 2) {
-							emit_message(QString("%1 != %2 for 2 plies back: %3").arg(prev_move_score + 1).arg(MATE_VALUE - tb_val / 2).arg(get_move_stack(board)));
+						qint16 tb_score = MATE_VALUE - variant::tb_win_moves(tb_val);
+						if (prev_move_score + 1 != tb_score) {
+							emit_message(QString("%1 != %2 for 2 plies back: %3").arg(prev_move_score + 1).arg(tb_score).arg(get_move_stack(board)));
 							//return { false, 0, 0 };
 						}
 					}
@@ -460,6 +461,17 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 	}
 	else
 	{
+		if constexpr (variant::is_atomic)
+		{
+			// Atomic: the game ends right after our move (antichess: on our turn, see above)
+			auto result = board->result();
+			if (result.winner() == our_color)
+				return { true, MATE_VALUE, 0 };
+			if (!result.isNone() && board->legalMoves().isEmpty()) {
+				emit Message(QString("Stalemate: %1").arg(get_move_stack(board)), MessageType::error);
+				return { false, 0, 0 };
+			}
+		}
 		auto legal_moves = board->legalMoves();
 		num_nodes = 0;
 		for (auto& m : legal_moves)
@@ -629,6 +641,17 @@ void SolverResults::shorten_move()
 	bool is_their_turn = (board->sideToMove() != our_color);
 	if (is_their_turn)
 	{
+		if constexpr (variant::is_atomic)
+		{
+			// Atomic: the game ends right after our move (antichess: on our turn, see below)
+			auto result = board->result();
+			if (result.winner() == our_color) {
+				s_stop_win++;
+				return;
+			}
+			if (!result.isNone() && board->legalMoves().isEmpty())
+				throw runtime_error("Stalemate: " + get_move_stack(board).toStdString());
+		}
 		auto legal_moves = board->legalMoves();
 		if (legal_moves.empty())
 			throw runtime_error("No legal moves (is it a loss?)");

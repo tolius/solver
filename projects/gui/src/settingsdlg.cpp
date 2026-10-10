@@ -33,6 +33,10 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 	ui->m_enginePath->setText(QDir::toNativeSeparators(QString::fromStdString(path_engines.generic_string())));
 	ui->m_egtbPath->setText(QDir::toNativeSeparators(QString::fromStdString((path_exe / "EGTB").generic_string())));
 	ui->m_WatkinsPath->setText(QDir::toNativeSeparators(QString::fromStdString((path_exe / "Watkins").generic_string())));
+	if (!variant::HAS_WATKINS) {
+		for (QWidget* w : std::initializer_list<QWidget*>{ ui->label_3, ui->m_WatkinsPath, ui->groupBox_moveOrder, ui->m_showWatkinsForOpponent, ui->label_9 })
+			w->setVisible(false);
+	}
 
 	std::list<std::string> filenames;
 	for (const auto& entry : fs::directory_iterator(path_engines))

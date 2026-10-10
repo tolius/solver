@@ -140,7 +140,7 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 {
 	ui->setupUi(this);
 
-	board_.reset(Chess::BoardFactory::create("antichess"));
+	board_.reset(Chess::BoardFactory::create(variant::NAME));
 	board_->setFenString(board_->defaultFenString());
 	ui->label_CurrentLine->setVisible(QSettings().value("ui/show_current_line", false).toBool());
 	ui->label_CurrentStatusInfo->setVisible(false);
@@ -210,9 +210,11 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 	autoMenu->addAction(action_auto);
 	autoMenu->addAction(action_auto_from_here);
 	//autoMenu->addSeparator();
-	autoMenu->addAction(action_replicate_Watkins);
-	autoMenu->addAction(action_replicate_Watkins_Override);
-	autoMenu->addAction(action_replicate_Watkins_EG);
+	if (variant::HAS_WATKINS) {
+		autoMenu->addAction(action_replicate_Watkins);
+		autoMenu->addAction(action_replicate_Watkins_Override);
+		autoMenu->addAction(action_replicate_Watkins_EG);
+	}
 	autoMenu->setToolTipsVisible(true);
 	ui->btn_Auto->setMenu(autoMenu);
 	
@@ -227,7 +229,8 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 	action_start_LL->setToolTip("Start analysing using LosingLoeser to get an alternative evaluation");
 	startMenu->addAction(action_start);
 	startMenu->addAction(action_start_NNUE);
-	startMenu->addAction(action_start_LL);
+	if (variant::HAS_WATKINS) // LosingLoeser
+		startMenu->addAction(action_start_LL);
 	startMenu->setToolTipsVisible(true);
 	ui->btn_Start->setMenu(startMenu);
 
@@ -240,17 +243,20 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 	syncMenu->setToolTipsVisible(true);
 	ui->btn_Sync->setMenu(syncMenu);
 
-	int64_t ram = static_cast<int64_t>(get_total_memory()) - 1'000'000'000;
-	int64_t required_for_100M = static_cast<int64_t>(ll->requiredRAM(100));
-	int max_val = static_cast<int>(100 * ram / required_for_100M) / 50 * 50;
-	max_val = std::max(50, max_val);
-	ui->spin_LLnodes->setMaximum(max_val);
-	int def_total_nodes = QSettings().value("ll/total_nodes", 1'000'000).toInt() / 1'000'000;
-	def_total_nodes = std::max(1, def_total_nodes);
-	size_t avail_ram = get_avail_memory();
-	def_total_nodes = std::min(def_total_nodes, static_cast<int>(100 * avail_ram / required_for_100M));
-	ui->spin_LLnodes->setValue(std::max(1, std::min(max_val, def_total_nodes)));
-	onLLnodesChanged(ui->spin_LLnodes->value());
+	if (variant::HAS_WATKINS) // LosingLoeser
+	{
+		int64_t ram = static_cast<int64_t>(get_total_memory()) - 1'000'000'000;
+		int64_t required_for_100M = static_cast<int64_t>(ll->requiredRAM(100));
+		int max_val = static_cast<int>(100 * ram / required_for_100M) / 50 * 50;
+		max_val = std::max(50, max_val);
+		ui->spin_LLnodes->setMaximum(max_val);
+		int def_total_nodes = QSettings().value("ll/total_nodes", 1'000'000).toInt() / 1'000'000;
+		def_total_nodes = std::max(1, def_total_nodes);
+		size_t avail_ram = get_avail_memory();
+		def_total_nodes = std::min(def_total_nodes, static_cast<int>(100 * avail_ram / required_for_100M));
+		ui->spin_LLnodes->setValue(std::max(1, std::min(max_val, def_total_nodes)));
+		onLLnodesChanged(ui->spin_LLnodes->value());
+	}
 
 	std::array<QToolButton*, 8> buttons = { ui->btn_MultiPV_Auto, ui->btn_MultiPV_1, ui->btn_MultiPV_2,  ui->btn_MultiPV_3,
 		                                    ui->btn_MultiPV_4,    ui->btn_MultiPV_6, ui->btn_MultiPV_12, ui->btn_MultiPV_18 };
@@ -578,10 +584,11 @@ void Evaluation::setEngine(const QString* filename)
 	/// Find NNUE
 	nnue_file = "";
 	QDir engines_dir(path_engines_dir);
-	for (auto fileInfo : engines_dir.entryInfoList(QStringList("antichess-*.nnue"), QDir::Files)) {
+	static const QString nnue_prefix = variant::NNUE_PREFIX;
+	for (auto fileInfo : engines_dir.entryInfoList(QStringList(nnue_prefix + "*.nnue"), QDir::Files)) {
 		if (fileInfo.size()) {
 			nnue_file = fileInfo.fileName();
-			ui->label_NNUE->setText(tr("NNUE: %1").arg(fileInfo.baseName().midRef(10)));
+			ui->label_NNUE->setText(tr("NNUE: %1").arg(fileInfo.baseName().midRef(nnue_prefix.length())));
 			ui->label_NNUE->setToolTip(nnue_file);
 			break;
 		}
@@ -608,7 +615,7 @@ void Evaluation::setEngine(const QString* filename)
 	engine->setOption("Hash", engine_hash);
 	// engine->setOption("UCI_Variant", "antichess");
 	engine->setOption("SyzygyPath", path_egtb);
-	engine->setOption("SyzygyProbeLimit", 4);
+	engine->setOption("SyzygyProbeLimit", variant::is_atomic ? 5 : 4); // atomic: complete 5-piece tables
 	/// Connections
 	connect(engine, SIGNAL(ready()), this, SLOT(onEngineReady()));
 	connect(engine, SIGNAL(infoMessage(const QString&)), this, SLOT(onEngineInfo(const QString&)));
@@ -639,6 +646,18 @@ void Evaluation::onEngineReady()
 	//?? waiting here?
 	engine_name = engine->name();
 	ui->label_Engine->setText(engine_name);
+	// An engine for another variant probes the wrong tablebases: "Fairy-Stockfish atomic 081026"
+	// is for atomic, an engine without "atomic" in its name for antichess
+	bool is_atomic_engine = engine_name.split(' ').contains(variant::ENGINE_TAG);
+	if (is_atomic_engine != variant::is_atomic) {
+		ui->label_EngineVersion->setText("(wrong variant)");
+		QMessageBox::critical(this, tr("Engine Error"),
+		    tr("The engine \"%1\" is not for %2.\n\nPlease select another engine in settings.").arg(engine_name).arg(variant::NAME));
+		engine->quit();
+		engine->deleteLater();
+		engine = nullptr;
+		return;
+	}
 	int i = engine_name.lastIndexOf(' ');
 	if (i > 0)
 	{
@@ -649,8 +668,13 @@ void Evaluation::onEngineReady()
 			QString str_num = version.right(2) + version.mid(2, 2) + version.left(2);
 			bool ok;
 			int num = str_num.toInt(&ok);
-			if (ok) {
-				engine_version = 
+			if (ok && variant::is_atomic) {
+				engine_version = (num >= 261008) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB
+				engine_name = engine_name.left(i + 1) + str_num;
+				ui->label_Engine->setText(engine_name);
+			}
+			else if (ok) {
+				engine_version =
 				      (240903 <= num && num <= 240910) ? LATEST_ENGINE_VERSION // 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
 				    : (240226 <= num && num <= 240630) ? 3 // use F-SF depths, use new EGTB

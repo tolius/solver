@@ -6,8 +6,27 @@ else()
 	set(ARCH_FLAGS "native")
 endif()
 
-add_subdirectory(projects/lib/src/tb)
-add_subdirectory(projects/lib/src/losingloeser)
+# Variant of the build (one per build): ANTI (antichess) or ATOMIC (atomic, executable
+# solver_atomic, no Watkins proof tables and LosingLoeser)
+set(SOLVER_VARIANT "ANTI" CACHE STRING "Variant: ANTI or ATOMIC")
+set_property(CACHE SOLVER_VARIANT PROPERTY STRINGS ANTI ATOMIC)
+if(NOT SOLVER_VARIANT MATCHES "^(ANTI|ATOMIC)$")
+	message(FATAL_ERROR "SOLVER_VARIANT must be ANTI or ATOMIC, not '${SOLVER_VARIANT}'")
+endif()
+message(STATUS "Solver variant: ${SOLVER_VARIANT}")
+if(SOLVER_VARIANT STREQUAL "ATOMIC")
+	set(SOLVER_EXE_NAME "solver_atomic")
+	set(SOLVER_VARIANT_NAME "Atomic")
+else()
+	set(SOLVER_EXE_NAME "solver")
+	set(SOLVER_VARIANT_NAME "Antichess")
+endif()
+string(TOLOWER ${SOLVER_VARIANT_NAME} SOLVER_VARIANT_ID)
+
+add_subdirectory(projects/lib/src/tb) # defines ${SOLVER_VARIANT} for its users
+if(SOLVER_VARIANT STREQUAL "ANTI")
+	add_subdirectory(projects/lib/src/losingloeser)
+endif()
 
 project(solver)
 set(CMAKE_CXX_STANDARD 17)
@@ -205,15 +224,18 @@ endif()
 
 target_compile_definitions(lib
 	#PRIVATE UNICODE
-	PRIVATE ANTI
 	PRIVATE USE_POPCNT
 	PRIVATE USE_PEXT
 )
 
 target_link_libraries(lib
-	egtb
-	losingloeser
+	egtb # with the public variant define (ANTI or ATOMIC)
 )
+if(SOLVER_VARIANT STREQUAL "ANTI")
+	target_link_libraries(lib
+		losingloeser
+	)
+endif()
 
 target_compile_definitions(lib PUBLIC LIB_EXPORT=)
 target_compile_definitions(lib PUBLIC SOLVER_VERSION="${SOLVER_VERSION}")
@@ -315,7 +337,7 @@ if(WIN32)
 	)
 endif()
 
-set_target_properties(gui PROPERTIES OUTPUT_NAME solver)
+set_target_properties(gui PROPERTIES OUTPUT_NAME ${SOLVER_EXE_NAME})
 set_target_properties(gui PROPERTIES AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/projects/gui/ui)
 set_target_properties(gui PROPERTIES WIN32_EXECUTABLE ON)
 

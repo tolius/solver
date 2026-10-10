@@ -97,7 +97,7 @@ SolutionDialog::SolutionDialog(QWidget* parent, std::shared_ptr<SolutionData> da
 	WatkinsStartingPly = data->WatkinsStartingPly;
 	QStringList moves_opening, moves_branch;
 	using namespace Chess;
-	shared_ptr<Board> board(BoardFactory::create("antichess"));
+	shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 	board->setFenString(board->defaultFenString());
 	auto add_moves = [](shared_ptr<Board> board, const Line& line, QStringList& moves)
 	{
@@ -147,6 +147,14 @@ SolutionDialog::SolutionDialog(QWidget* parent, std::shared_ptr<SolutionData> da
 	ui->line_Watkins->setText(data->Watkins);
 	ui->label_WatkinsOpening->setVisible(false);
 	ui->label_WatkinsError->setVisible(false);
+	if (!variant::HAS_WATKINS) {
+		for (QWidget* w : std::initializer_list<QWidget*>{ ui->label_5, ui->line_Watkins, ui->btn_BrowseWatkins, ui->label_6 })
+			w->setVisible(false);
+		ui->label_Opening->setText("If White wins, use two moves as an opening, e.g. <b>Nf3 f6</b>.<br>If Black wins, then specify one move, for example <b>a3</b>.");
+		ui->label_Branch->setText("<html><head/><body><p>If you want to use a specific line in the opening above, specify it in this field. "
+		                          "For example, for <span style=\" font-weight:600;\">1.Nf3 f6</span> it could be "
+		                          "<span style=\" font-weight:600;\">1.Nf3 f6 2.e3 d5</span>. This field can be changed later if you wish.</p></body></html>");
+	}
 
 	connect(ui->btn_setCurrent, &QPushButton::clicked, this, [this]() { ui->line_Branch->setText(board_position); });
 
@@ -399,7 +407,7 @@ void SolutionDialog::on_WatkinsSolutionChanged()
 	}
 
 	using namespace Chess;
-	shared_ptr<Board> board(BoardFactory::create("antichess"));
+	shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 	board->setFenString(board->defaultFenString());
 	QStringList san_moves;
 	WatkinsStartingPly = 0;
@@ -509,7 +517,7 @@ void SolutionDialog::on_OKClicked()
 		if (opening_branch.empty())
 		{
 			using namespace Chess;
-			shared_ptr<Board> board(BoardFactory::create("antichess"));
+			shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 			board->setFenString(board->defaultFenString());
 			for (const auto& move : data->opening)
 				board->makeMove(move);

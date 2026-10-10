@@ -10,14 +10,14 @@ BEGIN
     BEGIN
         BLOCK "040904E4"
         BEGIN
-            VALUE "FileDescription",    "Solver Antichess"
+            VALUE "FileDescription",    "Solver @SOLVER_VARIANT_NAME@"
             VALUE "FileVersion",        "@SOLVER_VERSION@\0"
-            VALUE "InternalName",       "solver"
+            VALUE "InternalName",       "@SOLVER_EXE_NAME@"
             VALUE "LegalCopyright",     "Copyright (c) tolius, 2024-2025"
             VALUE "LegalTrademarks1",   "All Rights Reserved"
             VALUE "LegalTrademarks2",   "All Rights Reserved"
-            VALUE "OriginalFilename",   "solver.exe"
-            VALUE "ProductName",        "solver.exe v@SOLVER_VERSION@ antichess"
+            VALUE "OriginalFilename",   "@SOLVER_EXE_NAME@.exe"
+            VALUE "ProductName",        "@SOLVER_EXE_NAME@.exe v@SOLVER_VERSION@ @SOLVER_VARIANT_ID@"
             VALUE "ProductVersion",     "cutechess v@CUTECHESS_VERSION@\0"
         END
     END

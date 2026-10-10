@@ -304,7 +304,7 @@ tuple<vector<char>, QString> read_override_file(ifstream& file)
 	if (!json.isArray())
 		return { over, "Wrong format" };
 	using namespace Chess;
-	shared_ptr<Board> board(BoardFactory::create("antichess"));
+	shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 	auto arr = json.array();
 	set<quint64> positions;
 	size_t n = 0;

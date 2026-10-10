@@ -32,6 +32,7 @@
 #include <board/boardfactory.h>
 #include <chessgame.h>
 #include <humanbuilder.h>
+#include <variant.h>
 
 #include "mainwindow.h"
 #include "settingsdlg.h"
@@ -66,7 +67,7 @@ CuteChessApplication::CuteChessApplication(int& argc, char* argv[])
 
 	QCoreApplication::setOrganizationName("tolius-solver");
 	QCoreApplication::setOrganizationDomain("antichess.onrender.com");
-	QCoreApplication::setApplicationName("Solver");
+	QCoreApplication::setApplicationName(variant::APP_NAME); // also the settings file: separate per variant
 	QCoreApplication::setApplicationVersion(SOLVER_VERSION);
 
 	// Use Ini format on all platforms
@@ -181,7 +182,7 @@ void CuteChessApplication::newDefaultGame()
 {
 	// default game is a human versus human game using standard variant and
 	// infinite time control
-	ChessGame* game = new ChessGame(Chess::BoardFactory::create("antichess"),
+	ChessGame* game = new ChessGame(Chess::BoardFactory::create(variant::NAME),
 		new PgnGame());
 
 	game->setTimeControl(TimeControl("inf"));

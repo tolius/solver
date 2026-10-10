@@ -66,10 +66,19 @@ set(EGTB_SRC
 	egtb/tb_reader.h
 	egtb/tb_idx.cpp
 	egtb/tb_idx.h
-	#
-	egtb/tb_api.cpp
-	egtb/tb_api.h
 )
+
+# Variant of the build: ANTI or ATOMIC (set by the Solver's CMakeLists.txt)
+if(NOT SOLVER_VARIANT)
+	set(SOLVER_VARIANT "ANTI")
+endif()
+if(SOLVER_VARIANT STREQUAL "ANTI")
+	# C API for LosingLoeser (antichess only)
+	list(APPEND EGTB_SRC
+		egtb/tb_api.cpp
+		egtb/tb_api.h
+	)
+endif()
 SOURCE_GROUP ("EGTB" FILES ${EGTB_SRC})
 
 add_library(${PROJECT_NAME} STATIC
@@ -79,7 +88,7 @@ add_library(${PROJECT_NAME} STATIC
 
 target_compile_definitions(${PROJECT_NAME}
 	#PRIVATE UNICODE
-	PRIVATE ANTI
+	PUBLIC ${SOLVER_VARIANT} # also for the code including the headers (Position differs)
 	PRIVATE USE_POPCNT
 	PRIVATE USE_PEXT
 )

@@ -274,7 +274,7 @@ QString get_move_stack(Chess::Board* game_board, bool add_fen, int move_limit)
 	using namespace Chess;
 	QStringList moves;
 	auto& move_data = game_board->MoveHistory();
-	std::shared_ptr<Board> board(BoardFactory::create("antichess"));
+	std::shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 	board->setFenString(game_board->defaultFenString());
 	int num = 0;
 	for (auto& md : move_data)
@@ -293,7 +293,7 @@ QString get_move_stack(Chess::Board* game_board, bool add_fen, int move_limit)
 		return fen + moves.join(' ');
 	}
 	if (move_limit == 999)
-		return "[Variant \"Antichess\"] " + moves.join(' ');
+		return QString(variant::PGN_TAG) + " " + moves.join(' ');
 	return moves.join(' ');
 }
 
@@ -335,7 +335,7 @@ QString line_to_string(const Line& line, std::shared_ptr<Chess::Board> start_pos
 	}
 	else
 	{
-		board.reset(BoardFactory::create("antichess"));
+		board.reset(BoardFactory::create(variant::NAME));
 		board->setFenString(board->defaultFenString());
 	}
 	for (const auto& move : line)
@@ -359,7 +359,7 @@ std::tuple<QString, std::shared_ptr<Chess::Board>> compose_string(const Line& li
 {
 	QStringList san_moves;
 	using namespace Chess;
-	shared_ptr<Board> board(BoardFactory::create("antichess"));
+	shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (const auto& move : line)
 	{
@@ -395,7 +395,7 @@ std::tuple<Line, bool> parse_line(const QString& line, const QString& opening, s
 	}
 	else
 	{
-		board.reset(BoardFactory::create("antichess"));
+		board.reset(BoardFactory::create(variant::NAME));
 		board->setFenString(board->defaultFenString());
 	}
 	for (const auto& san : san_moves)
@@ -437,7 +437,7 @@ std::tuple<Line, bool> parse_line(const QString& line, const QString& opening, s
 std::tuple<Line, std::shared_ptr<Chess::Board>> parse_line(const QString& line, bool ignore_incorrect_data)
 {
 	using namespace Chess;
-	std::shared_ptr<Board> board(BoardFactory::create("antichess"));
+	std::shared_ptr<Board> board(BoardFactory::create(variant::NAME));
 	board->setFenString(board->defaultFenString());
 	auto [moves, _] = parse_line(line, "", board, false, ignore_incorrect_data);
 	return { moves, board };
@@ -448,7 +448,7 @@ std::tuple<Line, std::shared_ptr<Chess::Board>> parse_moves(QString text, const 
 	if (text.isEmpty())
 		return { Line(), nullptr };
 
-	static const QString tag = "[Variant \"Antichess\"]";
+	static const QString tag = variant::PGN_TAG;
 	int i1 = text.indexOf(tag);
 	if (i1 >= 0)
 	{
@@ -525,7 +525,7 @@ std::tuple<std::shared_ptr<Position>, std::shared_ptr<StateInfo>> boardToPositio
 	auto st = make_shared<StateInfo>();
 	auto pos = make_shared<Position>();
 	string fen = board->fenString().toStdString();
-	pos->set(fen, false, ANTI_VARIANT, st.get(), Threads.main());
+	pos->set(fen, false, egtb::TB_VARIANT, st.get(), Threads.main());
 	return { pos, st };
 }
 
@@ -559,8 +559,9 @@ std::tuple<std::list<SolverMove>, uint8_t> get_endgame_moves(std::shared_ptr<Che
 		//pos.do_move(posMove, st_i);
 		if (tb_val == 1 && board->result().winner() == our_color)
 		{
+			// Atomic: the move ends the game (mate or the opponent's king has exploded)
 			board->undoMove();
-			moves.emplace_back(move, board, -MATE_VALUE, depth_time(1));
+			moves.emplace_back(move, board, MATE_VALUE - 1, depth_time(1));
 		}
 		else
 		{
@@ -576,8 +577,12 @@ std::tuple<std::list<SolverMove>, uint8_t> get_endgame_moves(std::shared_ptr<Che
 			board->undoMove();
 			if ((abs(value_i) == abs(tb_val) - 1) && ((value_i > 0) != (tb_val > 0)) && (!apply_50move_rule || dtz_i < dtz || dtz_i == 100))
 			{
-				constexpr static int16_t add_ply = 1;
-				int16_t score = (value_i > 0) ? (MATE_VALUE - (value_i + add_ply) / 2) : (-MATE_VALUE - (value_i - add_ply) / 2);
+				// The score is the number of our moves to win: antichess wins (tb_val) are even
+				// (the game ends on the winner's turn), atomic wins are odd (it ends right after
+				// the winner's move), so that "#1" is antichess tb_val 2 and atomic 1
+				constexpr static int16_t add_ply = variant::is_atomic ? 2 : 1;
+				constexpr static int16_t add_ply_loss = variant::is_atomic ? 0 : 1;
+				int16_t score = (value_i > 0) ? (MATE_VALUE - (value_i + add_ply_loss) / 2) : (-MATE_VALUE - (value_i - add_ply) / 2);
 				moves.emplace_back(move, board, -score, depth_time(dtz_i));
 			}
 		}

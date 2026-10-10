@@ -78,7 +78,7 @@ void PlainTextLog::contextMenuEvent(QContextMenuEvent* event)
 	connect(menu, &QMenu::aboutToShow, this,
 		[this, applyLogMoves]() {
 			auto text = textCursor().block().text();
-			applyLogMoves->setEnabled(!text.isEmpty() && text.indexOf("[Variant \"Antichess\"]") >= 0);
+			applyLogMoves->setEnabled(!text.isEmpty() && text.indexOf(variant::PGN_TAG) >= 0);
 		}
 	);
 

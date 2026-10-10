@@ -3,6 +3,7 @@
 
 #include "board/move.h"
 #include "solutionbook.h"
+#include "variant.h"
 
 #include <QString>
 #include <QStringList>
