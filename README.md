@@ -7,7 +7,7 @@ How to use the program is described [here](https://github.com/tolius/solver/wiki
 The following libraries/modules/components are used in the program:
 - [Qt 5.15.2](https://download.qt.io/archive/qt/5.15/5.15.2/)
 - [Cute Chess 1.3.1](https://github.com/cutechess/cutechess/releases/tag/v1.3.1) (modified)
-- [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish/tree/104d2f40e4d064815d6b06d0c812aec3b7b01f20) (modified)
+- [Fairy-Stockfish](https://github.com/fairy-stockfish/Fairy-Stockfish/tree/9f778da667f6e07dae1e85d3e2ea204fc6dee94d) (modified)
 - [Multi-Variant Stockfish](https://github.com/ddugovic/Stockfish/tree/146269195b1b6a5e9d1121d9fd5767668a48a2a6) (modified)
 - [Library to query Watkins proof tables](https://github.com/niklasf/antichess-tree-server/tree/097dbbce7253151813b06d2e1ad0861ac4e5864f) (modified)
 - [LosingLoeser by Mark Watkins](https://magma.maths.usyd.edu.au/~watkins/LOSING_CHESS/CombinedJan05.tar) (modified)

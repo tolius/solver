@@ -128,7 +128,7 @@ void UciEngine::startGame()
 	Q_ASSERT(supportsVariant(board()->variant()));
 	const QList<QString> directPvList =
 	{
-		"giveaway", "suicide", "antichess", "kinglet", "extinction"
+		"giveaway", "suicide", "antichess", "kinglet", "extinction", "atomic"
 	};
 
 	m_ignoreThinking = false;

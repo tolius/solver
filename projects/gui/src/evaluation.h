@@ -222,6 +222,8 @@ private:
 	void setCurrEngine(CurrentEngine sel_engine);
 	void startLL();
 	void setNNUE(bool flag);
+	void updateEngineLabel();
+	quint64 nodesPerS() const;
 
 private:
 	Ui::EvaluationWidget* ui;

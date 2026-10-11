@@ -999,7 +999,7 @@ void MainWindow::showAboutDialog()
 	html += "<div>&bull; Using <a href=\"https://github.com/cutechess/cutechess/releases/tag/v1.3.1\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">" +
 			tr("Cute Chess %1</span></a> (modified)</div>").arg(CUTECHESS_VERSION);
-	html += "<div>&bull; Using <a href=\"https://github.com/fairy-stockfish/Fairy-Stockfish/tree/104d2f40e4d064815d6b06d0c812aec3b7b01f20\">"
+	html += "<div>&bull; Using <a href=\"https://github.com/fairy-stockfish/Fairy-Stockfish/tree/9f778da667f6e07dae1e85d3e2ea204fc6dee94d\">"
 			"<span style=\"text-decoration: underline; color:#569de5;\">"
 			"Fairy-Stockfish</span></a> (modified)</div>";
 	html += "<div>&bull; Using <a href=\"https://github.com/ddugovic/Stockfish/tree/146269195b1b6a5e9d1121d9fd5767668a48a2a6\">"

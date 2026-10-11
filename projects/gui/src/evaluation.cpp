@@ -40,6 +40,7 @@ using namespace std::chrono;
 
 
 constexpr static quint64 NODES_PER_S = 1'500'000;
+constexpr static quint64 NNUE_NODES_PER_S = NODES_PER_S / 3; // the engine with NNUE is 3 times slower
 constexpr static int NO_PROGRESS_TIME = 12; // [s]
 constexpr static int NO_PROGRESS_DEPTH = 10;
 constexpr static int EG_WIN_THRESHOLD = 15200;
@@ -358,8 +359,9 @@ void Evaluation::updateSync()
 void Evaluation::updateAuto()
 {
 	bool is_auto_enabled = solver 
-	                    && engine 
-	                    && solver_status == SolverStatus::Manual 
+	                    && engine
+	                    && (!variant::AUTO_NNUE || !nnue_file.isEmpty())
+	                    && solver_status == SolverStatus::Manual
 	                    && engine->isReady() 
 	                    && engine->state() != ChessPlayer::State::Thinking;
 	ui->btn_Auto->setEnabled(is_auto_enabled);
@@ -646,18 +648,21 @@ void Evaluation::onEngineReady()
 	//?? waiting here?
 	QString full_name = engine->name();
 	QStringList words = full_name.split(' ');
+	const auto ENGINE_TAG = QLatin1String(variant::ENGINE_TAG);
 	QString engine_variant;
-	auto ENGINE_TAG = QLatin1String(variant::ENGINE_TAG);
-	if (words.size() >= 3) {
+	if (words.size() == 2) {
+		if (variant::ENGINE_VARIANT_OPTIONAL)
+			engine_variant = ENGINE_TAG;
+	}
+	else if (words.size() >= 3) {
 		if (words[words.size() - 2] == ENGINE_TAG) {
-			engine_variant = variant::ENGINE_TAG;
+			engine_variant = ENGINE_TAG;
 			words.removeAt(words.size() - 2);
 		}
 	}
 	engine_name = words.join(' ');
 	ui->label_Engine->setText(engine_name);
-	bool is_right_variant = (engine_variant.isEmpty() && variant::ENGINE_VARIANT_OPTIONAL) || engine_variant == ENGINE_TAG;
-	if (!is_right_variant) {
+	if (engine_variant != ENGINE_TAG) {
 		ui->label_EngineVersion->setText("(wrong variant)");
 		QMessageBox::critical(this, tr("Engine Error"),
 		    tr("The engine \"%1\" is not for %2.\n\nPlease select another engine in settings.").arg(full_name).arg(variant::NAME));
@@ -1056,8 +1061,8 @@ void Evaluation::startEngine()
 
 	eval_pv_1 = "";
 	session.is_auto = (solver_status != SolverStatus::Manual); //!! multiPV_buttons...
-	if (session.is_auto && is_nnue)
-		emit Message("Auto mode initiated when NNUE mode is on.", MessageType::warning);
+	if (session.is_auto && is_nnue != variant::AUTO_NNUE)
+		emit Message(tr("Auto mode initiated when NNUE mode is %1.").arg(is_nnue ? "on" : "off"), MessageType::warning);
 	to_keep_solving = session.is_auto && solver;
 	int mate = 0;
 	bool to_repeat = session.to_repeat;
@@ -1152,7 +1157,7 @@ void Evaluation::startEngine()
 		updateClearCaches();
 	}
 	engine->setOption("MultiPV", session.multi_pv);
-	quint64 num_nodes = (solver && session.is_auto) ? solver->settings().max_search_time / 2 * NODES_PER_S : 0;
+	quint64 num_nodes = (solver && session.is_auto) ? solver->settings().max_search_time / 2 * nodesPerS() : 0;
 	engine->go(board_.get(), num_nodes, mate);
 	if (!to_repeat) {
 		std::lock_guard<std::mutex> lock(eval_data.mtx);
@@ -1216,9 +1221,7 @@ void Evaluation::onEngineToggled(bool flag)
 				else {
 					setNNUE(true);
 					startEngine();
-					ui->label_Engine->setText(QString(engine_name).replace("Stockfish", "SF NNUE"));
-					QString ver = engine_version == UNKNOWN_ENGINE_VERSION ? "(unknown version)" : tr("v.%1").arg(engine_version + 1);
-					ui->label_EngineVersion->setText(ver);
+					updateEngineLabel();
 				}
 			}
 		}
@@ -1229,9 +1232,7 @@ void Evaluation::onEngineToggled(bool flag)
 				emit Message("Re-running the engine while NNUE is on.", MessageType::warning);
 			setNNUE(false);
 			startEngine();
-			ui->label_Engine->setText(engine_name);
-			QString ver = engine_version == UNKNOWN_ENGINE_VERSION ? "(unknown version)" : tr("v.%1").arg(engine_version);
-			ui->label_EngineVersion->setText(ver);
+			updateEngineLabel();
 		}
 	}
 	else {
@@ -1251,16 +1252,27 @@ void Evaluation::setNNUE(bool flag)
 		return;
 	engine->setOption("EvalFile", flag ? nnue_file : "\"\"");
 	is_nnue = flag;
-	if (!is_nnue && curr_engine != CurrentEngine::Main) {
-		curr_engine = CurrentEngine::Main;
+	auto new_engine = is_nnue ? CurrentEngine::NNUE : CurrentEngine::Main;
+	if (curr_engine != new_engine) {
+		curr_engine = new_engine;
 		ui->widget_LosingLoeser->setVisible(false);
-		ui->widget_NNUE->setVisible(false);
+		ui->widget_NNUE->setVisible(is_nnue);
 		ui->widget_NumBestMoves->setVisible(true);
-		ui->btn_Start->setText("Start");
-		ui->label_Engine->setText(engine_name);
-		QString ver = engine_version == UNKNOWN_ENGINE_VERSION ? "(unknown version)" : tr("v.%1").arg(engine_version);
-		ui->label_EngineVersion->setText(ver);
+		ui->btn_Start->setText(is_nnue ? "Start NNUE" : "Start");
+		updateEngineLabel();
 	}
+}
+
+quint64 Evaluation::nodesPerS() const
+{
+	return is_nnue ? NNUE_NODES_PER_S : NODES_PER_S;
+}
+
+void Evaluation::updateEngineLabel()
+{
+	ui->label_Engine->setText(is_nnue ? QString(engine_name).replace("Stockfish", "SF NNUE") : engine_name);
+	uint8_t ver = is_nnue ? engine_version + 1 : engine_version;
+	ui->label_EngineVersion->setText(engine_version == UNKNOWN_ENGINE_VERSION ? "(unknown version)" : tr("v.%1").arg(ver));
 }
 
 void Evaluation::setCurrEngine(CurrentEngine sel_engine)
@@ -1466,7 +1478,7 @@ void Evaluation::processEngineOutput(const MoveEvaluation& eval, const QString& 
 	bool is_bad_move = (curr_score < -10'000);
 	if (pv == 1)
 	{
-		quint64 curr_time = nodes / NODES_PER_S;
+		quint64 curr_time = nodes / nodesPerS();
 		if (delta_depth > 0)
 			progress_time = (progress_time > 0) ? (progress_time + (curr_time - best_time) / delta_depth) / 2
 				: (best_time > 0)               ? (curr_time - best_time) / delta_depth
@@ -1560,7 +1572,7 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 		return;
 	const SolverSettings& s = solver->settings();
 	constexpr static int NULL_SCORE = MoveEvaluation::NULL_SCORE;
-	quint64 move_time = nodes / NODES_PER_S;
+	quint64 move_time = nodes / nodesPerS();
 	int ti = (int)move_time;
 	bool is_score_good = false;
 	if (abs_score > s.score_to_add_time || is_endgame || is_super_boost || (move_score == NULL_SCORE && abs(move_score) > ABOVE_EG))
@@ -1806,7 +1818,7 @@ void Evaluation::onEvaluatePosition()
 		}
 	}
 	positionChanged();
-	setNNUE(false);
+	setNNUE(variant::AUTO_NNUE);
 	startEngine();
 }
 
