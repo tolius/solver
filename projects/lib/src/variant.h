@@ -18,7 +18,7 @@ namespace variant
 	constexpr const char* PGN_TAG = "[Variant \"Atomic\"]";
 	constexpr const char* NNUE_PREFIX = "atomic-";
 	constexpr const char* APP_NAME = "Solver Atomic"; // also the name of the settings file
-	// Watkins proof tables and LosingLoeser exist for antichess only
+	// Watkins proof tables exist for antichess only (LosingLoeser: losingloeser_atomic)
 	constexpr bool HAS_WATKINS = false;
 	constexpr const char* ENGINE_TAG = "atomic";
 #else

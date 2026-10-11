@@ -230,8 +230,7 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 	action_start_LL->setToolTip("Start analysing using LosingLoeser to get an alternative evaluation");
 	startMenu->addAction(action_start);
 	startMenu->addAction(action_start_NNUE);
-	if (variant::HAS_WATKINS) // LosingLoeser
-		startMenu->addAction(action_start_LL);
+	startMenu->addAction(action_start_LL);
 	startMenu->setToolTipsVisible(true);
 	ui->btn_Start->setMenu(startMenu);
 
@@ -244,20 +243,18 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 	syncMenu->setToolTipsVisible(true);
 	ui->btn_Sync->setMenu(syncMenu);
 
-	if (variant::HAS_WATKINS) // LosingLoeser
-	{
-		int64_t ram = static_cast<int64_t>(get_total_memory()) - 1'000'000'000;
-		int64_t required_for_100M = static_cast<int64_t>(ll->requiredRAM(100));
-		int max_val = static_cast<int>(100 * ram / required_for_100M) / 50 * 50;
-		max_val = std::max(50, max_val);
-		ui->spin_LLnodes->setMaximum(max_val);
-		int def_total_nodes = QSettings().value("ll/total_nodes", 1'000'000).toInt() / 1'000'000;
-		def_total_nodes = std::max(1, def_total_nodes);
-		size_t avail_ram = get_avail_memory();
-		def_total_nodes = std::min(def_total_nodes, static_cast<int>(100 * avail_ram / required_for_100M));
-		ui->spin_LLnodes->setValue(std::max(1, std::min(max_val, def_total_nodes)));
-		onLLnodesChanged(ui->spin_LLnodes->value());
-	}
+	// LosingLoeser
+	int64_t ram = static_cast<int64_t>(get_total_memory()) - 1'000'000'000;
+	int64_t required_for_100M = static_cast<int64_t>(ll->requiredRAM(100));
+	int max_val = static_cast<int>(100 * ram / required_for_100M) / 50 * 50;
+	max_val = std::max(50, max_val);
+	ui->spin_LLnodes->setMaximum(max_val);
+	int def_total_nodes = QSettings().value("ll/total_nodes", 1'000'000).toInt() / 1'000'000;
+	def_total_nodes = std::max(1, def_total_nodes);
+	size_t avail_ram = get_avail_memory();
+	def_total_nodes = std::min(def_total_nodes, static_cast<int>(100 * avail_ram / required_for_100M));
+	ui->spin_LLnodes->setValue(std::max(1, std::min(max_val, def_total_nodes)));
+	onLLnodesChanged(ui->spin_LLnodes->value());
 
 	std::array<QToolButton*, 8> buttons = { ui->btn_MultiPV_Auto, ui->btn_MultiPV_1, ui->btn_MultiPV_2,  ui->btn_MultiPV_3,
 		                                    ui->btn_MultiPV_4,    ui->btn_MultiPV_6, ui->btn_MultiPV_12, ui->btn_MultiPV_18 };

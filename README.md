@@ -27,7 +27,7 @@ See the [Releases](https://github.com/tolius/solver/releases) page.
 Solver requires Qt 5.14 or greater, a compiler with C++17 support, and CMake. With Qt 5 and a recent MSVC (VS 2026), whose standard library no longer has the `stdext` iterators that the Qt 5 headers use, CMake force-includes a small replacement (`projects/qt5_stdext_shim.h`).
 [Fairy-Stockfish](https://github.com/tolius/fairy-stockfish-egtb) with support of DTW antichess and atomic endgame tablebases is supposed to be used as an engine.
 
-The variant is chosen at compile time with the CMake option `SOLVER_VARIANT`: `ANTI` (antichess, default, `solver_antichess.exe`) or `ATOMIC` (atomic, `solver_atomic.exe`). An atomic build uses `.at2` tablebases, an engine built with `EGTB_VARIANT=ATOMIC` (its name contains "atomic") and `atomic-*.nnue` files, keeps its settings separately ("Solver Atomic") and has no Watkins proof tables or LosingLoeser.
+The variant is chosen at compile time with the CMake option `SOLVER_VARIANT`: `ANTI` (antichess, default, `solver_antichess.exe`) or `ATOMIC` (atomic, `solver_atomic.exe`). An atomic build uses `.at2` tablebases, an engine built with `EGTB_VARIANT=ATOMIC` (its name contains "atomic") and `atomic-*.nnue` files, keeps its settings separately ("Solver Atomic"), has no Watkins proof tables and uses an atomic version of LosingLoeser (`losingloeser_atomic`).
 
 ### Endgame tablebase files
 

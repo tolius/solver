@@ -72,13 +72,11 @@ set(EGTB_SRC
 if(NOT SOLVER_VARIANT)
 	set(SOLVER_VARIANT "ANTI")
 endif()
-if(SOLVER_VARIANT STREQUAL "ANTI")
-	# C API for LosingLoeser (antichess only)
-	list(APPEND EGTB_SRC
-		egtb/tb_api.cpp
-		egtb/tb_api.h
-	)
-endif()
+# C API for LosingLoeser
+list(APPEND EGTB_SRC
+	egtb/tb_api.cpp
+	egtb/tb_api.h
+)
 SOURCE_GROUP ("EGTB" FILES ${EGTB_SRC})
 
 add_library(${PROJECT_NAME} STATIC

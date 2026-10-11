@@ -22,6 +22,23 @@ namespace PSQT {
 }
 
 
+static int probe_dtw(const int* white_squares, const int* white_pieces, size_t num_white_pieces,
+                     const int* black_squares, const int* black_pieces, size_t num_black_pieces,
+                     int side_to_move, int ep_square, int* dtw, size_t max_pieces);
+
+
+#ifdef ATOMIC
+
+int atomic_tb_probe_dtw(const int* white_squares, const int* white_pieces, size_t num_white_pieces,
+                        const int* black_squares, const int* black_pieces, size_t num_black_pieces,
+                        int side_to_move, int ep_square, int* dtw)
+{
+	return probe_dtw(white_squares, white_pieces, num_white_pieces, black_squares, black_pieces, num_black_pieces,
+	                 side_to_move, ep_square, dtw, 5);
+}
+
+#else
+
 int antichess_tb_init()
 {
 	try
@@ -71,6 +88,17 @@ int antichess_tb_probe_dtw(const int* white_squares, const int* white_pieces, si
                            const int* black_squares, const int* black_pieces, size_t num_black_pieces,
                            int side_to_move, int ep_square, int* dtw)
 {
+	return probe_dtw(white_squares, white_pieces, num_white_pieces, black_squares, black_pieces, num_black_pieces,
+	                 side_to_move, ep_square, dtw, 4);
+}
+
+#endif
+
+// Atomic: a position where the game is over (checkmate) gives 0 with dtw = 0
+static int probe_dtw(const int* white_squares, const int* white_pieces, size_t num_white_pieces,
+                     const int* black_squares, const int* black_pieces, size_t num_black_pieces,
+                     int side_to_move, int ep_square, int* dtw, size_t max_pieces)
+{
 	try
 	{
 		StateInfo st;
@@ -81,7 +109,7 @@ int antichess_tb_probe_dtw(const int* white_squares, const int* white_pieces, si
 		if (num_white_pieces < 1 || num_black_pieces < 1)
 			return -1;
 		size_t num_pieces = num_white_pieces + num_black_pieces;
-		if (num_pieces < 2 || num_pieces > 4)
+		if (num_pieces < 2 || num_pieces > max_pieces)
 			return -2;
 		auto add_pieces = [&pos](Color color, const int* squares, const int* pieces, size_t num_pcs)
 		{

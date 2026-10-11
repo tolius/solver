@@ -7,7 +7,7 @@ else()
 endif()
 
 # Variant of the build (one per build): ANTI (antichess, executable solver_antichess) or
-# ATOMIC (atomic, executable solver_atomic, no Watkins proof tables and LosingLoeser).
+# ATOMIC (atomic, executable solver_atomic, no Watkins proof tables, LosingLoeser for atomic).
 set(SOLVER_VARIANT "ANTI" CACHE STRING "Variant: ANTI or ATOMIC")
 set_property(CACHE SOLVER_VARIANT PROPERTY STRINGS ANTI ATOMIC)
 if(NOT SOLVER_VARIANT MATCHES "^(ANTI|ATOMIC)$")
@@ -24,8 +24,12 @@ endif()
 string(TOLOWER ${SOLVER_VARIANT_NAME} SOLVER_VARIANT_ID)
 
 add_subdirectory(projects/lib/src/tb) # defines ${SOLVER_VARIANT} for its users
-if(SOLVER_VARIANT STREQUAL "ANTI")
+if(SOLVER_VARIANT STREQUAL "ATOMIC")
+	add_subdirectory(projects/lib/src/losingloeser_atomic)
+	set(LL_TARGET losingloeser_atomic)
+else()
 	add_subdirectory(projects/lib/src/losingloeser)
+	set(LL_TARGET losingloeser)
 endif()
 
 project(solver)
@@ -247,11 +251,9 @@ target_compile_definitions(lib
 target_link_libraries(lib
 	egtb # with the public variant define (ANTI or ATOMIC)
 )
-if(SOLVER_VARIANT STREQUAL "ANTI")
-	target_link_libraries(lib
-		losingloeser
-	)
-endif()
+target_link_libraries(lib
+	${LL_TARGET}
+)
 
 target_compile_definitions(lib PUBLIC LIB_EXPORT=)
 target_compile_definitions(lib PUBLIC SOLVER_VERSION="${SOLVER_VERSION}")

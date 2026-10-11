@@ -1,7 +1,11 @@
 #include "losingloeser.h"
 extern "C"
 {
+#ifdef ATOMIC
+#include "losingloeser_atomic/ll_api.h"
+#else
 #include "losingloeser/ll_api.h"
+#endif
 }
 
 #include "board/board.h"
@@ -19,25 +23,6 @@ extern "C"
 using namespace std;
 using namespace std::chrono;
 using namespace Chess;
-
-
-#ifdef ATOMIC
-// LosingLoeser is an antichess engine and isn't linked in atomic builds: no results
-extern "C"
-{
-unsigned long long ll_required_ram(unsigned int) { return 0; }
-int ll_init_search(unsigned int, unsigned int, const unsigned short*, unsigned int) { return -1; }
-void ll_do_search(unsigned int* len_moves, MoveRes*, unsigned int, unsigned long long* tb_hits, unsigned int* len_main_line, unsigned short*)
-{
-	*len_moves = 0;
-	*tb_hits = 0;
-	*len_main_line = 0;
-}
-int ll_has_results() { return 0; }
-void ll_get_results(unsigned int* len_moves, MoveRes*, unsigned int, const unsigned short*, unsigned int) { *len_moves = 0; }
-void ll_clear_data() {}
-}
-#endif
 
 
 bool LLdata::empty() const
