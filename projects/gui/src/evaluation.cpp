@@ -678,13 +678,13 @@ void Evaluation::onEngineReady()
 			bool ok;
 			int num = str_num.toInt(&ok);
 			if (ok && variant::is_atomic) {
-				engine_version = (num >= 261010) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
+				engine_version = (num >= 261011) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
 				engine_name = engine_name.left(i + 1) + str_num;
 				ui->label_Engine->setText(engine_name);
 			}
 			else if (ok) {
 				engine_version =
-				      (240903 <= num && num <= 240910) ? LATEST_ENGINE_VERSION // 5 // fix static eval overflow
+				      (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
 				    : (240226 <= num && num <= 240630) ? 3 // use F-SF depths, use new EGTB
 				    : (num == 230811)                  ? 2 // increase depth when fast mate and lots of pieces

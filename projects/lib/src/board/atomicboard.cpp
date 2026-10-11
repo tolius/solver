@@ -73,17 +73,15 @@ bool AtomicBoard::vSetFenString(const QStringList& fen)
 
 bool AtomicBoard::inCheck(Side side, int square) const
 {
-	if (square == 0)
+	// If the kings touch, there's no check. This also holds for the squares the king passes
+	// when castling (`square` != 0): a square next to the opponent's king can't be attacked
+	// (as in Fairy-Stockfish and Lichess)
+	int sq = (square == 0) ? kingSquare(side) : square;
+	Piece opKing(side.opposite(), King);
+	for (int i = 0; i < 8; i++)
 	{
-		int kingSq = kingSquare(side);
-
-		// If the kings touch, there's no check
-		for (int i = 0; i < 8; i++)
-		{
-			Piece pc = pieceAt(kingSq + m_offsets[i]);
-			if (pc.type() == King)
-				return false;
-		}
+		if (pieceAt(sq + m_offsets[i]) == opKing)
+			return false;
 	}
 
 	return WesternBoard::inCheck(side, square);
