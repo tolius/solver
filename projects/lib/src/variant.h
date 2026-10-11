@@ -31,9 +31,6 @@ namespace variant
 	constexpr const char* ENGINE_TAG = "antichess";
 #endif
 	constexpr bool ENGINE_VARIANT_OPTIONAL = !is_atomic;
-	// The engine evaluation used in auto mode: atomic only with NNUE (auto mode needs the
-	// NNUE file), antichess without NNUE. Manual mode can use either.
-	constexpr bool AUTO_NNUE = is_atomic;
 
 	// Pieces of the complete DTW tablebase (antichess: all 2-4-piece tables, atomic: all
 	// 3-5-piece tables). Positions with up to TB_PIECES pieces are solved by the tablebase;

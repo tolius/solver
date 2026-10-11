@@ -357,7 +357,6 @@ void Evaluation::updateAuto()
 {
 	bool is_auto_enabled = solver 
 	                    && engine
-	                    && (!variant::AUTO_NNUE || !nnue_file.isEmpty())
 	                    && solver_status == SolverStatus::Manual
 	                    && engine->isReady() 
 	                    && engine->state() != ChessPlayer::State::Thinking;
@@ -1058,8 +1057,8 @@ void Evaluation::startEngine()
 
 	eval_pv_1 = "";
 	session.is_auto = (solver_status != SolverStatus::Manual); //!! multiPV_buttons...
-	if (session.is_auto && is_nnue != variant::AUTO_NNUE)
-		emit Message(tr("Auto mode initiated when NNUE mode is %1.").arg(is_nnue ? "on" : "off"), MessageType::warning);
+	if (session.is_auto && is_nnue)
+		emit Message("Auto mode initiated when NNUE mode is on.", MessageType::warning);
 	to_keep_solving = session.is_auto && solver;
 	int mate = 0;
 	bool to_repeat = session.to_repeat;
@@ -1815,7 +1814,7 @@ void Evaluation::onEvaluatePosition()
 		}
 	}
 	positionChanged();
-	setNNUE(variant::AUTO_NNUE);
+	setNNUE(false);
 	startEngine();
 }
 
