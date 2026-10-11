@@ -17,6 +17,7 @@ uint64 MM_ORTHO[102400], MM_DIAG[5248];
 uint64 AttN[64], AttK[64];
 int HASH_MASK;
 int REV_LIMIT;
+boolean WHITE_MUST_WIN = TRUE;
 
 static typePOS RPOS[1];
 static boolean llInitialized = FALSE;
@@ -171,8 +172,9 @@ unsigned long long ll_required_ram(unsigned int total_nodes)
 	return size_tree + size_hash + size_other;
 }
 
-int ll_init_search(unsigned int total_nodes, unsigned int step_nodes, const unsigned short* moves, unsigned int num_moves)
+int ll_init_search(unsigned int total_nodes, unsigned int step_nodes, const unsigned short* moves, unsigned int num_moves, int white_must_win)
 {
+	WHITE_MUST_WIN = white_must_win ? TRUE : FALSE;
 	if (!llInitialized)
 		init_ll();
 	searchInitialized = FALSE;

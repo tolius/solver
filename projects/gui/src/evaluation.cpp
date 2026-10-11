@@ -1298,7 +1298,8 @@ void Evaluation::startLL()
 		return;
 
 	uint32_t total_nodes = ui->spin_LLnodes->value() * 1'000'000;
-	ll->start(board, total_nodes, move_labels.size());
+	Chess::Side win_side = (solver && solver->solution()) ? solver->solution()->winSide() : Chess::Side::White;
+	ll->start(board, total_nodes, move_labels.size(), win_side);
 	updateStartStop();
 	updateClearCaches();
 	emit runLL();

@@ -89,7 +89,8 @@ static void new_hash(uint32 node, typePOS* POS)
 ////////////////////////////////////////////////////////////////////////
 
 
-#define WHITE_MUST_WIN TRUE
+// WHITE_MUST_WIN (set by ll_init_search): else Black must win; a draw is a loss for the side
+// that must win
 
 // Proven result of a node for its side to move
 static void set_result(PN_NODE* N, int res)
@@ -121,8 +122,8 @@ uint32 expand_node(typePOS* POS, PN_NODE* tree, uint32 node, uint32 next)
 	res = GameResult(POS, u);
 	if (res != RESULT_NONE) // normally found when the node is created
 	{
-		if (res == RESULT_DRAW && WHITE_MUST_WIN)
-			res = POS->wtm ? RESULT_LOSS : RESULT_WIN;
+		if (res == RESULT_DRAW)
+			res = (POS->wtm == WHITE_MUST_WIN) ? RESULT_LOSS : RESULT_WIN;
 		set_result(tree + node, res);
 		u = 0;
 		goto BACK_TRACK;
@@ -186,11 +187,16 @@ uint32 expand_node(typePOS* POS, PN_NODE* tree, uint32 node, uint32 next)
 		tree[next + i].good = v; // .bad=1 from above
 		UnmakeMove(POS, ml[i], TRUE);
 	SIBLINGS:
-		if (WHITE_MUST_WIN) // a draw is a loss for White
+		// A draw is a loss for the side that must win (POS->wtm is the parent's side to move,
+		// so the child's side to move is White if !POS->wtm)
+		if (!POS->wtm == WHITE_MUST_WIN)
 		{
-			if (!POS->wtm && tree[next + i].bad == MY_INFoo)
+			if (tree[next + i].bad == MY_INFoo)
 				tree[next + i].good = 0;
-			if (POS->wtm && tree[next + i].good == MY_INFoo)
+		}
+		else
+		{
+			if (tree[next + i].good == MY_INFoo)
 				tree[next + i].bad = 0;
 		}
 		if (i != (u - 1))
@@ -267,4 +273,4 @@ void pn_search(PN_NODE *tree,typePOS *POS,uint32 max_nodes,boolean SILENT)
   while (w) {w=large_child(tree,n,tree[n].size*BUMP_RATIO); if (w) n=w;}
   if (n) {printf ("* "); path_node(tree,n); printf("\n");}}
  tree[0].size=NEXT_NODE; if (b) free(tree);}
- */
+ */

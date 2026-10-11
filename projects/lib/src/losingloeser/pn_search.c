@@ -90,7 +90,8 @@ static void new_hash(uint32 node, typePOS* POS)
 
 
 #define USE_OPP_BISHOP
-#define WHITE_MUST_WIN TRUE
+// WHITE_MUST_WIN (set by ll_init_search): else Black must win; a draw is a loss for the side
+// that must win
 
 uint32 expand_node(typePOS* POS, PN_NODE* tree, uint32 node, uint32 next)
 {
@@ -185,6 +186,9 @@ uint32 expand_node(typePOS* POS, PN_NODE* tree, uint32 node, uint32 next)
 		tree[next + i].good = v; // corrected below if 0, .bad=1 from above
 #define BLACK_SQUARES 0xaa55aa55aa55aa55
 #define WHITE_SQUARES 0x55aa55aa55aa55aa
+		// If one side has only bishops of one colour, the other side's bishop of the other
+		// colour can never be captured, so the other side can't win (checked for the side
+		// that must win)
 		if (wBitboardOcc == wBitboardB && !WHITE_MUST_WIN)
 		{
 			if (((!(wBitboardB & BLACK_SQUARES) && bBitboardB & BLACK_SQUARES)) ||
@@ -196,7 +200,7 @@ uint32 expand_node(typePOS* POS, PN_NODE* tree, uint32 node, uint32 next)
 					tree[next + i].bad = MY_INFoo;
 			}
 		}
-		if (bBitboardOcc == bBitboardB)
+		if (bBitboardOcc == bBitboardB && WHITE_MUST_WIN)
 		{
 			if (((!(bBitboardB & BLACK_SQUARES) && wBitboardB & BLACK_SQUARES)) ||
 				((!(bBitboardB & WHITE_SQUARES) && wBitboardB & WHITE_SQUARES)))
@@ -237,11 +241,16 @@ uint32 expand_node(typePOS* POS, PN_NODE* tree, uint32 node, uint32 next)
 #endif
 		UnmakeMove(POS, ml[i], TRUE); // after oppB check
 	SIBLINGS:
-		if (WHITE_MUST_WIN)
+		// A draw is a loss for the side that must win (POS->wtm is the parent's side to move,
+		// so the child's side to move is White if !POS->wtm)
+		if (!POS->wtm == WHITE_MUST_WIN)
 		{
-			if (!POS->wtm && tree[next + i].bad == MY_INFoo)
+			if (tree[next + i].bad == MY_INFoo)
 				tree[next + i].good = 0;
-			if (POS->wtm && tree[next + i].good == MY_INFoo)
+		}
+		else
+		{
+			if (tree[next + i].good == MY_INFoo)
 				tree[next + i].bad = 0;
 		}
 		if (i != (u - 1))

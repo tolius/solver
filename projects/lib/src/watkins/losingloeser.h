@@ -4,6 +4,7 @@
 #include "positioninfo.h"
 
 #include "board/move.h"
+#include "board/side.h"
 
 #include <QObject>
 #include <QString>
@@ -77,7 +78,8 @@ public:
 	size_t requiredRAM(int Mnodes) const;
 	bool isBusy() const;
 	bool hasResults() const;
-	void start(Chess::Board* ref_board, uint32_t total_nodes, size_t max_moves);
+	// win_side: the side to prove a win for; a draw is a loss for it
+	void start(Chess::Board* ref_board, uint32_t total_nodes, size_t max_moves, Chess::Side win_side);
 	void stop();
 	std::vector<MoveResult> getResults(Chess::Board* ref_board);
 	std::shared_ptr<Chess::Board> getResultsBoard();
@@ -87,6 +89,7 @@ private:
 	std::tuple<Chess::Move, QString, bool> get_wMove_info(move_t wMove);
 	std::tuple<Chess::Move, QString, bool> get_pgMove_info(std::shared_ptr<Chess::Board> pos, move_t pgMove);
 	std::vector<move_t> set_position(Chess::Board* ref_board);
+	quint64 resultKey() const;
 	void run();
 
 public slots:
@@ -101,6 +104,7 @@ private:
 	std::shared_ptr<Chess::Board> board;
 	size_t max_moves;
 	uint32_t total_nodes;
+	Chess::Side win_side;
 	std::atomic<Status> status;
 	std::map<quint64, LLdata> res_cache;
 	uint64_t curr_result_key;

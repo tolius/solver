@@ -232,6 +232,7 @@ typedef struct
 // could add a flag for user-specified result - flaky if the node has a child
 
 extern int REV_LIMIT; // 95 normally, 125 in expand and verify, set in magic_mult_init
+extern boolean WHITE_MUST_WIN; // else Black must win (a draw is a loss for the side that must win)
 void magic_mult_init(); // magic_mult.c
 // gen_moves.c
 boolean MakeMove(typePOS* POSITION, uint16 mv); // whether causes rep

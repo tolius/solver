@@ -45,6 +45,7 @@ LosingLoeser::LosingLoeser()
 	: board(BoardFactory::create(variant::NAME))
 	, max_moves(0)
 	, total_nodes(0)
+	, win_side(Chess::Side::White)
 	, status(Status::idle)
 	, curr_result_key(0)
 {
@@ -81,7 +82,14 @@ std::vector<move_t> LosingLoeser::set_position(Chess::Board* ref_board)
 	return moves;
 }
 
-void LosingLoeser::start(Chess::Board* ref_board, uint32_t total_nodes, size_t max_moves)
+// Key of the results: the position and the side that must win
+quint64 LosingLoeser::resultKey() const
+{
+	constexpr quint64 BLACK_WINS_KEY = 0x9d39247e33776d41ULL;
+	return (win_side == Chess::Side::Black) ? (board->key() ^ BLACK_WINS_KEY) : board->key();
+}
+
+void LosingLoeser::start(Chess::Board* ref_board, uint32_t total_nodes, size_t max_moves, Chess::Side win_side)
 {
 	if (status != Status::idle)
 		return;
@@ -90,14 +98,16 @@ void LosingLoeser::start(Chess::Board* ref_board, uint32_t total_nodes, size_t m
 	{
 		vector<move_t> moves = set_position(ref_board);
 		this->total_nodes = total_nodes;
-		auto it_res = res_cache.find(board->key());
+		this->win_side = win_side;
+		auto it_res = res_cache.find(resultKey());
 		if (it_res != res_cache.end() && it_res->second.total_nodes >= total_nodes) {
 			status = Status::stopping;
 		}
 		else
 		{
 			curr_result_key = 0;
-			int ec = ll_init_search(total_nodes, step_nodes, moves.data(), static_cast<uint32_t>(moves.size()));
+			int ec = ll_init_search(total_nodes, step_nodes, moves.data(), static_cast<uint32_t>(moves.size()),
+			                        win_side == Chess::Side::White);
 			if (ec)
 			{
 				emit Message(QString("Failed to initialise LosingLoeser: error code %1.").arg(ec), MessageType::warning);
@@ -154,7 +164,7 @@ void LosingLoeser::run()
 {
 	if (status == Status::stopping)
 	{
-		auto it_res = res_cache.find(board->key());
+		auto it_res = res_cache.find(resultKey());
 		if (it_res != res_cache.end() && it_res->second.total_nodes >= total_nodes)
 		{
 			status = Status::idle;
@@ -245,7 +255,7 @@ void LosingLoeser::run()
 			if (del_key)
 				res_cache.erase(del_key);
 		}
-		curr_result_key = board->key();
+		curr_result_key = resultKey();
 		res_cache[curr_result_key] = res;
 	}
 	catch (exception& e)
@@ -261,7 +271,7 @@ std::vector<MoveResult> LosingLoeser::getResults(Chess::Board* ref_board)
 	std::vector<MoveResult> move_evals;
 	if (status != Status::idle)
 		return move_evals;
-	if (!ll_has_results() || !board || board->key() != curr_result_key)
+	if (!ll_has_results() || !board || resultKey() != curr_result_key)
 		return move_evals;
 	if (!board || !is_branch(board.get(), ref_board))
 		return move_evals;
@@ -279,8 +289,10 @@ std::vector<MoveResult> LosingLoeser::getResults(Chess::Board* ref_board)
 		temp_board.reset(board->copy());
 		num_opening_moves = static_cast<size_t>(board->MoveHistory().size());
 		num_moves = static_cast<size_t>(ref_board->MoveHistory().size());
-		if (num_moves > 256 - 1)
+		if (num_moves > 256 - 1) {
+			status = Status::idle;
 			return move_evals;
+		}
 		//if (num_moves % 2 == 1)
 		//	moves.push_back(LL_NULL_MOVE);
 		for (size_t i = num_opening_moves; i < num_moves; i++)
@@ -305,11 +317,13 @@ std::vector<MoveResult> LosingLoeser::getResults(Chess::Board* ref_board)
 		move_evals[i].san = san;
 	}
 	status = Status::idle;
-	std::sort(move_evals.begin(), move_evals.end(), 
+	// Equal values: the side that must win prefers smaller trees, the defender larger ones
+	bool is_defender = temp_board->sideToMove() != win_side;
+	std::sort(move_evals.begin(), move_evals.end(),
 		[&](const MoveResult& a, const MoveResult& b) {
 			if (a.value != b.value)
 				return a.value > b.value;
-			if ((num_moves - num_opening_moves) % 2 != 0 || (a.value == -MATE_VALUE))
+			if (is_defender || (a.value == -MATE_VALUE))
 				return a.size > b.size;
 			return a.size < b.size;
 		}
@@ -319,7 +333,7 @@ std::vector<MoveResult> LosingLoeser::getResults(Chess::Board* ref_board)
 
 std::shared_ptr<Chess::Board> LosingLoeser::getResultsBoard()
 {
-	if (!ll_has_results() || !board || board->key() != curr_result_key)
+	if (!ll_has_results() || !board || resultKey() != curr_result_key)
 		return nullptr;
 	return board;
 }
