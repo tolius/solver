@@ -81,8 +81,9 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	s.max_depth = 99; // 90
 	s.multiPV_boost_depth = 20;
 	s.multiPV_2_num = 18;
-	s.multiPV_2_stop_time = int(s.std_engine_time * 0.10f);
-	s.multiPV_stop_time = int(s.std_engine_time * 0.50f); // 20
+	// atomic: shorter multi-PV stages (many moves have high scores)
+	s.multiPV_2_stop_time = variant::is_atomic ? 4 : int(s.std_engine_time * 0.10f);
+	s.multiPV_stop_time = variant::is_atomic ? 8 : int(s.std_engine_time * 0.50f); // 20
 	s.multiPV_stop_score = MATE_VALUE - 8;
 	s.multiPV_threshold_time = 15;
 	endgame5_score_limit = MATE_VALUE - limit_win; // -20  // MATE_VALUE - 0 --> to evaluate all known 5-men endgames
@@ -179,7 +180,7 @@ void Solver::set_level(bool upper_level)
 	sol->is_solver_upper_level = only_upper_level;
 	s.score_limit = only_upper_level ? (MATE_VALUE - limit_win) : (MATE_VALUE - 0);
 	score_hard_limit = only_upper_level ? (MATE_VALUE - 7) : (MATE_VALUE - 0);
-	s.std_engine_time = 190;
+	s.std_engine_time = variant::is_atomic ? 290 : 190;
 	s.add_engine_time = 150;
 	if (!to_copy_solution)
 		evaluate_endgames = !upper_level;
@@ -991,7 +992,8 @@ void Solver::evaluate_position(SolverMove& move, SolverState& info, pMove& best_
 	if (only_move)
 		best_move = only_move;
 	else {
-		bool is_super_boost = solver_move && (is_solver_path || !is_solver_Watkins);
+		// atomic: many moves have high scores, so a wide multi-PV search mostly wastes time
+		bool is_super_boost = !variant::is_atomic && solver_move && (is_solver_path || !is_solver_Watkins);
 		best_move = get_engine_move(move, info, is_super_boost);
 	}
 	if (best_move->score() >= solver_stop_score
@@ -1177,7 +1179,6 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 	solver_session->is_multi_boost = (depth >= s.multiPV_boost_depth 
 	                                  && (move.isNull() || move.time() > s.multiPV_threshold_time)
 	                                  && (move.score() == UNKNOWN_SCORE || abs(move.score()) < s.multiPV_stop_score));
-	solver_session->mate = (move.score() > REAL_MATE) ? MATE_VALUE - move.score() : 0;
 
 	/// Ealuate.
 	eval_result.clear();

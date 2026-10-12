@@ -116,7 +116,7 @@ GameViewer::GameViewer(Qt::Orientation orientation,
 
 	m_currLine = new QLabel(this);
 	m_currLine->setWordWrap(true);
-	m_currLine->setVisible(QSettings().value("ui/show_current_line", false).toBool());
+	m_currLine->setVisible(QSettings().value("ui/show_current_line", true).toBool());
 	layout->addWidget(m_currLine);
 
 	if (orientation == Qt::Horizontal)

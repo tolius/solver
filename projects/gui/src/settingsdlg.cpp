@@ -323,7 +323,7 @@ void SettingsDialog::readSettings()
 	ui->m_showBoard->setChecked(s.value("show_board", true).toBool());
 	ui->m_highlightLegalMovesCheck->setChecked(s.value("highlight_legal_moves", true).toBool());
 	ui->m_showMoveArrowsCheck->setChecked(s.value("show_move_arrows", true).toBool());
-	ui->m_showCurrentLineCheck->setChecked(s.value("show_current_line", false).toBool());
+	ui->m_showCurrentLineCheck->setChecked(s.value("show_current_line", true).toBool());
 	ui->m_moveAnimationSpin->setValue(s.value("move_animation_duration", 300).toInt());
 	ui->m_showWatkinsForOpponent->setChecked(s.value("show_Watkins_for_opponent", true).toBool());
 	s.endGroup();

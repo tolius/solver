@@ -143,7 +143,7 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 
 	board_.reset(Chess::BoardFactory::create(variant::NAME));
 	board_->setFenString(board_->defaultFenString());
-	ui->label_CurrentLine->setVisible(QSettings().value("ui/show_current_line", false).toBool());
+	ui->label_CurrentLine->setVisible(QSettings().value("ui/show_current_line", true).toBool());
 	ui->label_CurrentStatusInfo->setVisible(false);
 	ui->widget_LosingLoeser->setVisible(false);
 	ui->widget_NNUE->setVisible(false);
@@ -678,7 +678,7 @@ void Evaluation::onEngineReady()
 			bool ok;
 			int num = str_num.toInt(&ok);
 			if (ok && variant::is_atomic) {
-				engine_version = (num >= 261011) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
+				engine_version = (num >= 261012) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
 				engine_name = engine_name.left(i + 1) + str_num;
 				ui->label_Engine->setText(engine_name);
 			}
@@ -1060,7 +1060,6 @@ void Evaluation::startEngine()
 	if (session.is_auto && is_nnue)
 		emit Message("Auto mode initiated when NNUE mode is on.", MessageType::warning);
 	to_keep_solving = session.is_auto && solver;
-	int mate = 0;
 	bool to_repeat = session.to_repeat;
 	if (to_repeat)
 	{
@@ -1105,7 +1104,6 @@ void Evaluation::startEngine()
 				depth_limit = solver->settings().max_depth;
 				is_super_boost = ss->is_super_boost;
 				is_multi_boost = ss->is_multi_boost;
-				mate = ss->mate;
 				ui->label_Alt->setText(ss->alt_step >= 0 ? tr("A%1").arg(ss->alt_step) : "");
 			}
 			else {
@@ -1154,7 +1152,7 @@ void Evaluation::startEngine()
 	}
 	engine->setOption("MultiPV", session.multi_pv);
 	quint64 num_nodes = (solver && session.is_auto) ? solver->settings().max_search_time / 2 * nodesPerS() : 0;
-	engine->go(board_.get(), num_nodes, mate);
+	engine->go(board_.get(), num_nodes);
 	if (!to_repeat) {
 		std::lock_guard<std::mutex> lock(eval_data.mtx);
 		eval_data.clear();

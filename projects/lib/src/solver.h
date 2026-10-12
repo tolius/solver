@@ -73,7 +73,6 @@ struct LIB_EXPORT SolverSession
 	bool is_super_boost;
 	bool is_endgame;
 	int move_score;
-	int mate;
 	int alt_step;
 };
 
