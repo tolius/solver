@@ -18,13 +18,15 @@
 
 #include "atomicboard.h"
 #include "westernzobrist.h"
+#include "standardboard.h"
 #include "boardtransition.h"
 
 
 namespace Chess {
 
+// Polyglot keys (as python-chess), not random ones: other tools can read the books
 AtomicBoard::AtomicBoard()
-	: WesternBoard(new WesternZobrist())
+	: WesternBoard(new WesternZobrist(StandardBoard::polyglotKeys()))
 {
 	for (int i = 0; i < 8; i++)
 		m_offsets[i] = 0;

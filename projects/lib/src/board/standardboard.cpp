@@ -1057,6 +1057,11 @@ StandardBoard::StandardBoard()
 {
 }
 
+const quint64* StandardBoard::polyglotKeys()
+{
+	return s_keys;
+}
+
 Board* StandardBoard::copy() const
 {
 	return new StandardBoard(*this);

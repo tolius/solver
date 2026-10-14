@@ -41,6 +41,12 @@ class LIB_EXPORT StandardBoard : public WesternBoard
 		/*! Creates a new StandardBoard object. */
 		StandardBoard();
 
+		/*!
+		 * The Polyglot-compatible zobrist keys (WesternZobrist layout),
+		 * also used by other variants whose books are in Polyglot format.
+		 */
+		static const quint64* polyglotKeys();
+
 		// Inherited from WesternBoard
 		virtual Board* copy() const;
 		virtual QString variant() const;
