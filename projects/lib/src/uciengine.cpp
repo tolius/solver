@@ -384,7 +384,7 @@ QStringRef UciEngine::parseUciTokens(const QStringRef& first,
 	return token;
 }
 
-void UciEngine::parseInfo(const QVarLengthArray<QStringRef>& tokens,
+bool UciEngine::parseInfo(const QVarLengthArray<QStringRef>& tokens,
 			  int type,
 			  MoveEvaluation* eval)
 {
@@ -409,8 +409,8 @@ void UciEngine::parseInfo(const QVarLengthArray<QStringRef>& tokens,
 	};
 
 	if (tokens.isEmpty())
-		return;
-	
+		return true;
+
 	switch (type)
 	{
 	case InfoDepth:
@@ -433,6 +433,11 @@ void UciEngine::parseInfo(const QVarLengthArray<QStringRef>& tokens,
 		break;
 	case InfoScore:
 		{
+			// A bound comes after the value ("score cp 1962 lowerbound"),
+			// so it isn't seen by the loop below, which reads pairs
+			for (const auto& token : tokens)
+				if (token == "lowerbound" || token == "upperbound")
+					return false;
 			int score = 0;
 			for (int i = 1; i < tokens.size(); i++)
 			{
@@ -448,9 +453,6 @@ void UciEngine::parseInfo(const QVarLengthArray<QStringRef>& tokens,
 					//	score = -eval->MATE_SCORE - score * 2;
 					    score = -eval->MATE_SCORE - score;
 				}
-				else if (tokens[i - 1] == "lowerbound"
-				     ||  tokens[i - 1] == "upperbound")
-					return;
 				i++;
 			}
 			if (whiteEvalPov() && side() == Chess::Side::Black)
@@ -470,6 +472,7 @@ void UciEngine::parseInfo(const QVarLengthArray<QStringRef>& tokens,
 	default:
 		break;
 	}
+	return true;
 }
 
 void UciEngine::parseInfo(const QStringRef& line)
@@ -510,7 +513,9 @@ void UciEngine::parseInfo(const QStringRef& line)
 	while (!token.isNull())
 	{
 		token = parseUciTokens(token, types, 16, tokens, type);
-		parseInfo(tokens, type, &eval);
+		// A bound isn't an evaluation: its PV must not replace the last exact one
+		if (!parseInfo(tokens, type, &eval))
+			return;
 	}
 	if (eval.isEmpty())
 		return;

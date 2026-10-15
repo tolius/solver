@@ -74,7 +74,9 @@ class LIB_EXPORT UciEngine : public ChessEngine
 						 int typeCount,
 						 QVarLengthArray<QStringRef>& tokens,
 						 int& type);
-		void parseInfo(const QVarLengthArray<QStringRef>& tokens,
+		// Returns false for a score that is only a bound
+		// (the whole info line must be ignored then)
+		bool parseInfo(const QVarLengthArray<QStringRef>& tokens,
 			       int type,
 			       MoveEvaluation* eval);
 		void parseInfo(const QStringRef& line);

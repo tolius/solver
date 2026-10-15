@@ -684,7 +684,8 @@ void Evaluation::onEngineReady()
 			}
 			else if (ok) {
 				engine_version =
-				      (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
+				      (260915 <= num && num <= 260920) ? 7 // fix best move output
+				    : (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
 				    : (240226 <= num && num <= 240630) ? 3 // use F-SF depths, use new EGTB
 				    : (num == 230811)                  ? 2 // increase depth when fast mate and lots of pieces
