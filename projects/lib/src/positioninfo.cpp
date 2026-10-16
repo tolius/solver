@@ -470,19 +470,26 @@ std::tuple<Line, std::shared_ptr<Chess::Board>> parse_moves(QString text, const 
 			i1 = 0;
 		}
 	}
-	int i2 = text.length() - 1;
-	auto check_line_end = [&](QChar ch)
+	// Drop what follows the moves (a score "#15" / "+2.5", "-->", ": ..."), but keep castling
+	// ("O-O") and check marks ("Qxf7+", "Qxf7#") of the moves, which exist in atomic
+	QStringList moves;
+	for (const auto& token : text.mid(i1).split(' ', Qt::SkipEmptyParts))
 	{
-		int i = text.indexOf(ch, i1);
-		if (i >= 0 && i < i2)
-			i2 = i;
-	};
-	check_line_end('#');
-	check_line_end('+');
-	check_line_end('-');
-	check_line_end(':');
-	text = text.midRef(i1, i2 - i1 + 1).trimmed().toString();
-	return parse_line(text, true);
+		int i = 0;
+		for (; i < token.length(); i++)
+		{
+			QChar ch = token[i];
+			if (ch == ':' || ((ch == '#' || ch == '+') && i == 0))
+				break;
+			if (ch == '-' && (i == 0 || (token[i - 1] != 'O' && token[i - 1] != '0')))
+				break;
+		}
+		if (i > 0)
+			moves.append(token.left(i));
+		if (i < token.length())
+			break;
+	}
+	return parse_line(moves.join(' '), true);
 }
 
 int get_max_depth(int score, size_t numPieces)
