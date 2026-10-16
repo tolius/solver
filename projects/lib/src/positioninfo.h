@@ -28,6 +28,7 @@ constexpr static qint16 FORCED_MOVE = MATE_VALUE - MANUAL_VALUE;
 constexpr static qint16 ESOLUTION_VALUE = 0xDD;
 constexpr static quint32 OVERRIDE_MASK = 0xFF00;
 constexpr static quint32 REAL_DEPTH_LIMIT = 200;
+constexpr static int MAX_MATE_ACCURACY = 8; // Settings: Solutions: Mate accuracy
 
 constexpr static uint8_t LATEST_ENGINE_VERSION = 7; // +1 for NNUE, starting from 5
 
@@ -189,7 +190,7 @@ std::tuple<Line, bool> parse_line(const QString& line, const QString& opening = 
 std::tuple<Line, std::shared_ptr<Chess::Board>> parse_line(const QString& line, bool ignore_incorrect_data);
 std::tuple<Line, std::shared_ptr<Chess::Board>> parse_moves(QString text, const QString* ptr_opening = nullptr);
 
-int get_max_depth(int score, size_t num_pieces);
+int get_max_depth(int score, size_t num_pieces, float depth_coef = 1.0f);
 std::tuple<std::shared_ptr<Position>, std::shared_ptr<StateInfo>> boardToPosition(std::shared_ptr<Chess::Board> board);
 std::tuple<std::list<SolverMove>, uint8_t> get_endgame_moves(std::shared_ptr<Chess::Board> board, std::shared_ptr<Position> position = nullptr, bool apply_50move_rule = true);
 bool init_EGTB();

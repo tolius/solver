@@ -42,6 +42,8 @@ using namespace std::chrono;
 constexpr static quint64 NODES_PER_S = 1'500'000;
 constexpr static quint64 NNUE_NODES_PER_S = NODES_PER_S / 3; // the engine with NNUE is 3 times slower
 constexpr static int NO_PROGRESS_TIME = 12; // [s]
+constexpr static int NO_PROGRESS_TIME_PER_ACCURACY = 6; // [s]
+constexpr static float MAX_DEPTH_COEF_PER_ACCURACY = 0.03f;
 constexpr static int NO_PROGRESS_DEPTH = 10;
 constexpr static int EG_WIN_THRESHOLD = 15200;
 constexpr static int START_DEPTH = 10;
@@ -466,6 +468,9 @@ void Evaluation::clearEvals()
 	progress_time = 0;
 	t_progress = 0;
 	d_progress = 1;
+	int mate_accuracy = std::clamp(QSettings().value("solutions/mate_accuracy", 0).toInt(), 0, MAX_MATE_ACCURACY);
+	no_progress_time = NO_PROGRESS_TIME + NO_PROGRESS_TIME_PER_ACCURACY * mate_accuracy;
+	max_depth_coef = 1.0f + MAX_DEPTH_COEF_PER_ACCURACY * mate_accuracy;
 	best_score = MoveEvaluation::NULL_SCORE;
 	abs_score = MoveEvaluation::NULL_SCORE;
 	is_score_ok = true;
@@ -1499,7 +1504,7 @@ void Evaluation::processEngineOutput(const MoveEvaluation& eval, const QString& 
 			}
 			is_score_ok = (!solver || !s->dont_lose_winning_sequence || move_score == NULL_SCORE
 							|| abs(move_score) <= WIN_THRESHOLD || abs_score > abs(move_score));
-			depth_limit = get_max_depth(best_score, num_pieces);
+			depth_limit = get_max_depth(best_score, num_pieces, max_depth_coef);
 		}
 		else
 		{
@@ -1532,7 +1537,7 @@ void Evaluation::processEngineOutput(const MoveEvaluation& eval, const QString& 
 			good_moves.insert(str_move);
 	}
 	/// Check the results
-	bool no_progress = (best_time - t_progress > NO_PROGRESS_TIME || depth - d_progress > NO_PROGRESS_DEPTH);
+	bool no_progress = (best_time - t_progress > no_progress_time || depth - d_progress > NO_PROGRESS_DEPTH);
 	if (best_move.isEmpty())
 		emit Message(tr("!!NONE MOVE in %1").arg(get_move_stack(board_, false, 400)), MessageType::warning);
 	if (session.is_auto && pv == 1 && is_only_move && solver
@@ -1591,7 +1596,7 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 			// Check if progress is expected
 			if (!is_score_ok || !no_progress || (abs_score <= 15'000 && progress_time < s.add_engine_time / 5)
 			    || (15'000 < abs_score && abs_score <= ABOVE_EG) || (progress_time <= 0)
-			    || (depth + s.add_engine_time / progress_time > get_max_depth(abs_score + 1, num_pieces)))
+			    || (depth + s.add_engine_time / progress_time > get_max_depth(abs_score + 1, num_pieces, max_depth_coef)))
 			{
 				ti -= s.add_engine_time;
 			}

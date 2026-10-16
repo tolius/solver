@@ -275,6 +275,22 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 	int tint = QSettings().value("ui/status_highlighting", 5).toInt();
 	ui->m_slider_WinLossHighlighting->setValue(tint);
 	connect(ui->m_slider_WinLossHighlighting, &QSlider::valueChanged, this, &SettingsDialog::onTintChanged);
+
+	auto update_mate_accuracy_labels = [this](int value)
+	{
+		ui->m_label_MateSpeed->setText(tr("Speed %1%").arg(90 - 10 * value));
+		ui->m_label_MateAccuracy->setText(tr("%1% Accuracy").arg(10 + 10 * value));
+	};
+	ui->m_slider_MateAccuracy->setMaximum(MAX_MATE_ACCURACY);
+	ui->m_slider_MateAccuracy->setValue(QSettings().value("solutions/mate_accuracy", 0).toInt());
+	update_mate_accuracy_labels(ui->m_slider_MateAccuracy->value());
+	connect(ui->m_slider_MateAccuracy, &QSlider::valueChanged, this,
+		[=](int value)
+		{
+			QSettings().setValue("solutions/mate_accuracy", value);
+			update_mate_accuracy_labels(value);
+		}
+	);
 }
 
 SettingsDialog::~SettingsDialog()

@@ -492,12 +492,12 @@ std::tuple<Line, std::shared_ptr<Chess::Board>> parse_moves(QString text, const 
 	return parse_line(moves.join(' '), true);
 }
 
-int get_max_depth(int score, size_t numPieces)
+int get_max_depth(int score, size_t numPieces, float depth_coef)
 {
 	int num_pieces = static_cast<int>(numPieces);
 	int mate_in = MATE_VALUE - abs(score);
 	float mate_coef = mate_in <= 7 ? 3.0f : mate_in <= 15 ? 1.25f / mate_in + 1.22f : 2.0f;
-	float depth = mate_coef * mate_in;
+	float depth = mate_coef * mate_in * depth_coef;
 
 	constexpr static int MIN_PIECES    = 12;
 	constexpr static int MANY_PIECES   = 16;
