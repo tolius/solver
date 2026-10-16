@@ -357,15 +357,13 @@ QComboBox::drop-down
 
 }
 
-/*
 QComboBox::down-arrow
 {
-    image: url(://arrow-down.png);
-    width: 8px;
-    height: 8px;
+    image: url(:/styles/images/light/arrow-down.png);
+    width: 0.8em;
+    height: 0.8em;
 
 }
-*/
 
 /*-----QDoubleSpinBox & QCalendarWidget-----*/
 QSpinBox, QDoubleSpinBox,
@@ -638,7 +636,7 @@ QTreeView::item:!selected:hover
 QTreeView::branch:has-children:!has-siblings:closed,
 QTreeView::branch:closed:has-children:has-siblings 
 {
-	image: url(://tree-closed.png);
+	image: url(:/styles/images/light/tree-closed.png);
 
 }
 
@@ -646,7 +644,7 @@ QTreeView::branch:closed:has-children:has-siblings
 QTreeView::branch:open:has-children:!has-siblings,
 QTreeView::branch:open:has-children:has-siblings  
 {
-	image: url(://tree-open.png);
+	image: url(:/styles/images/light/tree-open.png);
 
 }
 

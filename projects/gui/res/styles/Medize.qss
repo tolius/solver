@@ -260,15 +260,13 @@ QComboBox::drop-down
 
 }
 
-/*
 QComboBox::down-arrow
 {
-	image: url("./ressources/down_arrow.png");
-	width:8px;
-	height:8px;
+	image: url(:/styles/images/dark/arrow-down.png);
+	width: 0.8em;
+	height: 0.8em;
 
 }
-*/
 
 /*-----QSpinBox-----*/
 QSpinBox, QDoubleSpinBox,

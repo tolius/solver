@@ -251,6 +251,23 @@ QDockWidget::float-button:hover
 }
 
 
+/* The branch rules must precede the next block: its missing selector makes Qt ignore the rules that follow it */
+QTreeView::branch:has-children:!has-siblings:closed,
+QTreeView::branch:closed:has-children:has-siblings
+{
+	image: url(:/styles/images/light/tree-closed.png);
+
+}
+
+
+QTreeView::branch:open:has-children:!has-siblings,
+QTreeView::branch:open:has-children:has-siblings
+{
+	image: url(:/styles/images/light/tree-open.png);
+
+}
+
+
 /*-----QTreeWidget-----*/
 {
 	show-decoration-selected: 0;
@@ -277,22 +294,6 @@ QTreeView::item:!selected:hover
 {
 	background-color: #27394a;
 	color: #fff;
-}
-
-
-QTreeView::branch:has-children:!has-siblings:closed,
-QTreeView::branch:closed:has-children:has-siblings 
-{
-	image: url(://tree-closed.png);
-
-}
-
-
-QTreeView::branch:open:has-children:!has-siblings,
-QTreeView::branch:open:has-children:has-siblings  
-{
-	image: url(://tree-open.png);
-
 }
 
 

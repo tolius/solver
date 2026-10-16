@@ -9,5 +9,11 @@
     <file>Takezo.qss</file>
     <file>Toolery.qss</file>
     <file>VisualScript.qss</file>
+    <file>images/dark/arrow-down.png</file>
+    <file>images/dark/tree-closed.png</file>
+    <file>images/dark/tree-open.png</file>
+    <file>images/light/arrow-down.png</file>
+    <file>images/light/tree-closed.png</file>
+    <file>images/light/tree-open.png</file>
   </qresource>
 </RCC>

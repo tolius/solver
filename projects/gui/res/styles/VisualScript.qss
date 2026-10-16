@@ -390,7 +390,7 @@ QTreeView::item:!selected:hover
 QTreeView::branch:has-children:!has-siblings:closed,
 QTreeView::branch:closed:has-children:has-siblings 
 {
-	image: url(://tree-closed.png);
+	image: url(:/styles/images/light/tree-closed.png);
 
 }
 
@@ -398,7 +398,7 @@ QTreeView::branch:closed:has-children:has-siblings
 QTreeView::branch:open:has-children:!has-siblings,
 QTreeView::branch:open:has-children:has-siblings  
 {
-	image: url(://tree-open.png);
+	image: url(:/styles/images/light/tree-open.png);
 
 }
 
