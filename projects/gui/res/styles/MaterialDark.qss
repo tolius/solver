@@ -445,3 +445,24 @@ QTreeView::branch:open:has-children:has-siblings
 	image: url(:/styles/images/light/tree-open.png);
 
 }
+
+QScrollBar::up-arrow:vertical {
+	image: url(:/styles/images/light/arrow-up.png);
+	width: 7px;
+	height: 7px;
+}
+QScrollBar::down-arrow:vertical {
+	image: url(:/styles/images/light/arrow-down.png);
+	width: 7px;
+	height: 7px;
+}
+QScrollBar::left-arrow:horizontal {
+	image: url(:/styles/images/light/arrow-left.png);
+	width: 7px;
+	height: 7px;
+}
+QScrollBar::right-arrow:horizontal {
+	image: url(:/styles/images/light/arrow-right.png);
+	width: 7px;
+	height: 7px;
+}

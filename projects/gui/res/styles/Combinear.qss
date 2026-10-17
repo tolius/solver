@@ -880,24 +880,22 @@ QScrollBar::sub-line:horizontal
 
 }
 
-/*
 QScrollBar::right-arrow:horizontal
 {
-    image: url(://arrow-right.png);
-    width: 6px;
-    height: 6px;
+    image: url(:/styles/images/light/arrow-right.png);
+    width: 7px;
+    height: 7px;
 
 }
 
 
 QScrollBar::left-arrow:horizontal
 {
-    image: url(://arrow-left.png);
-    width: 6px;
-    height: 6px;
+    image: url(:/styles/images/light/arrow-left.png);
+    width: 7px;
+    height: 7px;
 
 }
-*/
 
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal
 {
@@ -946,24 +944,22 @@ QScrollBar::sub-line:vertical
 
 }
 
-/*
 QScrollBar::up-arrow:vertical
 {
-    image: url(://arrow-up.png);
-    width: 6px;
-    height: 6px;
+    image: url(:/styles/images/light/arrow-up.png);
+    width: 7px;
+    height: 7px;
 
 }
 
 
 QScrollBar::down-arrow:vertical
 {
-    image: url(://arrow-down.png);
-    width: 6px;
-    height: 6px;
+    image: url(:/styles/images/light/arrow-down.png);
+    width: 7px;
+    height: 7px;
 
 }
-*/
 
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical
 {
