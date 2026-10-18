@@ -236,6 +236,19 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		}
 	);
 
+	connect(ui->m_showDebugInfo, &QCheckBox::toggled, this,
+		[=](bool checked) {
+			QSettings().setValue("solutions/show_debug_info", checked);
+			emit showDebugInfoChanged(checked);
+		}
+	);
+
+	connect(ui->m_generatePartialBooks, &QCheckBox::toggled, this,
+		[=](bool checked) {
+			QSettings().setValue("solutions/generate_partial_books", checked);
+		}
+	);
+
 	connect(ui->m_openLastSolution, &QCheckBox::toggled,
 		this, [=](bool checked) {
 			QSettings().setValue("solutions/open_last_solution", checked);
@@ -282,7 +295,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		ui->m_label_MateAccuracy->setText(tr("%1% Accuracy").arg(10 + 10 * value));
 	};
 	ui->m_slider_MateAccuracy->setMaximum(MAX_MATE_ACCURACY);
-	ui->m_slider_MateAccuracy->setValue(QSettings().value("solutions/mate_accuracy", 0).toInt());
+	ui->m_slider_MateAccuracy->setValue(QSettings().value("solutions/mate_accuracy", DEFAULT_MATE_ACCURACY).toInt());
 	update_mate_accuracy_labels(ui->m_slider_MateAccuracy->value());
 	connect(ui->m_slider_MateAccuracy, &QSlider::valueChanged, this,
 		[=](int value)
@@ -348,6 +361,8 @@ void SettingsDialog::readSettings()
 	ui->m_lowerLevel->setChecked(s.value("auto_lower_level", false).toBool());
 	ui->m_clearLogWhenAutoStarted->setChecked(s.value("clear_log_when_Auto_started", true).toBool());
 	ui->m_logTranspositions->setChecked(s.value("log_transpositions", true).toBool());
+	ui->m_showDebugInfo->setChecked(s.value("show_debug_info", false).toBool());
+	ui->m_generatePartialBooks->setChecked(s.value("generate_partial_books", false).toBool());
 	ui->m_openLastSolution->setChecked(s.value("open_last_solution", true).toBool());
 	s.endGroup();
 }

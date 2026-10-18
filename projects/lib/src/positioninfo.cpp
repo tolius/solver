@@ -196,6 +196,7 @@ void SolverMove::clearData(bool clear_moves)
 	weight = reinterpret_cast<const quint16&>(UNKNOWN_SCORE);
 	learn = 0;
 	size = 0;
+	is_suboptimal = false;
 	if (clear_moves)
 		moves.clear();
 }

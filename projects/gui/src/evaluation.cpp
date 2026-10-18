@@ -139,6 +139,9 @@ Evaluation::Evaluation(GameViewer* game_viewer, QWidget* parent)
 	, is_position_update(false)
 	, is_restart(false)
 	, to_keep_solving(false)
+	, show_debug_info(QSettings().value("solutions/show_debug_info", false).toBool())
+	, can_prove(false)
+	, is_proving(false)
 	, curr_game_key(0)
 {
 	ui->setupUi(this);
@@ -427,6 +430,7 @@ void Evaluation::setMode(SolverStatus new_status)
 		if (solver_status == SolverStatus::Manual) {
 			timer_sync.stop();
 			solver->stop();
+			stopProof();
 		}
 		else if (engine)
 		{
@@ -468,7 +472,7 @@ void Evaluation::clearEvals()
 	progress_time = 0;
 	t_progress = 0;
 	d_progress = 1;
-	int mate_accuracy = std::clamp(QSettings().value("solutions/mate_accuracy", 0).toInt(), 0, MAX_MATE_ACCURACY);
+	int mate_accuracy = std::clamp(QSettings().value("solutions/mate_accuracy", DEFAULT_MATE_ACCURACY).toInt(), 0, MAX_MATE_ACCURACY);
 	no_progress_time = NO_PROGRESS_TIME + NO_PROGRESS_TIME_PER_ACCURACY * mate_accuracy;
 	max_depth_coef = 1.0f + MAX_DEPTH_COEF_PER_ACCURACY * mate_accuracy;
 	best_score = MoveEvaluation::NULL_SCORE;
@@ -506,6 +510,7 @@ void Evaluation::setSolver(std::shared_ptr<Solver> solver)
 	this->solver = solver;
 	//solver->moveToThread(&solver_thread);
 	connect(solver.get(), &Solver::evaluatePosition, this, &Evaluation::onEvaluatePosition);
+	connect(solver.get(), &Solver::provePosition, this, &Evaluation::onProvePosition);
 	connect(solver.get(), &Solver::solvingStatusChanged, this, &Evaluation::onSolvingStatusChanged);
 	//solver_thread.start();
 	ui->label_SolutionInfo->setText("");
@@ -622,11 +627,13 @@ void Evaluation::setEngine(const QString* filename)
 	/// Connections
 	connect(engine, SIGNAL(ready()), this, SLOT(onEngineReady()));
 	connect(engine, SIGNAL(infoMessage(const QString&)), this, SLOT(onEngineInfo(const QString&)));
+	connect(engine, SIGNAL(proofLine(const QString&)), this, SLOT(onEngineProof(const QString&)));
 	connect(engine, SIGNAL(disconnected()), this, SLOT(onEngineQuit()));
 	// connect(engine, SIGNAL(destroyed()), this, SIGNAL(detectionFinished()));
 	connect(engine, SIGNAL(thinking(const MoveEvaluation&)), this, SLOT(onEngineEval(const MoveEvaluation&)));
 	connect(engine, SIGNAL(stoppedThinking()), this, SLOT(onEngineStopped()));
-	//connect(engine, SIGNAL(debugMessage(QString)), this, SIGNAL(Message(const QString&)));
+	if (show_debug_info)
+		connect(engine, SIGNAL(debugMessage(QString)), this, SLOT(onEngineDebug(const QString&)));
 	connect(engine, SIGNAL(moveMade(const Chess::Move&)), this, SLOT(onEngineFinished()));
 
 	setMode(SolverStatus::Manual);
@@ -638,6 +645,7 @@ void Evaluation::onEngineReady()
 	Q_ASSERT(engine != nullptr);
 	Q_ASSERT(engine->state() != ChessPlayer::Disconnected);
 
+	can_prove = false;
 	qDeleteAll(options);
 	options.clear();
 
@@ -683,13 +691,13 @@ void Evaluation::onEngineReady()
 			bool ok;
 			int num = str_num.toInt(&ok);
 			if (ok && variant::is_atomic) {
-				engine_version = (num >= 261012) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
+				engine_version = (num >= 261018) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
 				engine_name = engine_name.left(i + 1) + str_num;
 				ui->label_Engine->setText(engine_name);
 			}
 			else if (ok) {
 				engine_version =
-				      (260915 <= num && num <= 260920) ? 7 // fix best move output
+				      (261018 <= num && num <= 261020) ? 7 // fix best move output, add prove command
 				    : (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
 				    : (240226 <= num && num <= 240630) ? 3 // use F-SF depths, use new EGTB
@@ -712,6 +720,7 @@ void Evaluation::onEngineReady()
 		}
 		else {
 			ui->label_EngineVersion->setText(tr("v.%1").arg(engine_version));
+			can_prove = (engine_version >= 7); // the "prove" command
 		}
 	}
 	else
@@ -759,6 +768,8 @@ void Evaluation::onEngineQuit()
 		QMessageBox::critical(this, tr("Engine Error"), engine->errorString());
 	engine->deleteLater();
 	engine = nullptr;
+	is_proving = false;
+	proof_lines.clear();
 	setMode(SolverStatus::Manual);
 }
 
@@ -1176,6 +1187,12 @@ void Evaluation::stopEngine(bool to_repeat)
 	engine->stopThinking();
 }
 
+void Evaluation::stopProof()
+{
+	if (is_proving && engine)
+		engine->write("stop");
+}
+
 void Evaluation::onEngineToggled(bool flag)
 {
 	if (solver_status != SolverStatus::Manual && flag)
@@ -1240,6 +1257,15 @@ void Evaluation::onEngineToggled(bool flag)
 		if (engine && engine->state() == ChessPlayer::State::Thinking) {
 			to_keep_solving = false;
 			stopEngine();
+		}
+		else if (is_proving) {
+			to_keep_solving = false;
+			stopProof();
+		}
+		else if (solver && solver->isSolving()) {
+			// The solver works without the engine (e.g. reads a proof or follows the proven moves).
+			to_keep_solving = false;
+			setMode(SolverStatus::Manual);
 		}
 	//	if (solver_status != SolverStatus::Manual)
 	//		setMode(SolverStatus::Manual);
@@ -1823,6 +1849,63 @@ void Evaluation::onEvaluatePosition()
 	startEngine();
 }
 
+void Evaluation::onProvePosition()
+{
+	auto request = solver ? solver->whatToProve() : nullptr;
+	if (!request)
+		return;
+	auto pos = solver->positionToSolve();
+	bool is_ok = pos && engine && !is_proving && to_keep_solving
+	              && solver_status != SolverStatus::Manual
+	              && engine->state() != ChessPlayer::State::Thinking;
+	if (!can_prove || !is_ok) {
+		solver->processProof(QStringList(), 0);
+		return;
+	}
+
+	is_proving = true;
+	proof_lines.clear();
+	quint64 nodes = static_cast<quint64>(solver->settings().proof_time) * nodesPerS();
+	engine->write(QString("position fen %1").arg(pos->fenString()));
+	engine->write(QString("prove mate %1 nodes %2 move %3")
+	                  .arg(request->mate)
+	                  .arg(nodes)
+	                  .arg(pos->moveString(request->move, Chess::Board::LongAlgebraic)));
+	reportStatusInfo("Proving", QString("#%1").arg(request->mate));
+}
+
+void Evaluation::onEngineProof(const QString& line)
+{
+	if (!is_proving)
+		return;
+	bool is_unknown = line.startsWith("Unknown command");
+	if (!is_unknown)
+		proof_lines.append(line);
+	if (!line.startsWith("proofend") && !is_unknown)
+		return;
+
+	is_proving = false;
+	QStringList lines;
+	lines.swap(proof_lines);
+	if (is_unknown) {
+		can_prove = false;
+		emit Message("The engine doesn't support the \"prove\" command. Please update the engine.", MessageType::warning);
+		lines.clear();
+	}
+	ui->label_CurrentStatusInfo->setText("");
+	ui->label_CurrentStatusInfo->setVisible(false);
+	if (!solver)
+		return;
+	if (to_keep_solving && solver_status != SolverStatus::Manual) {
+		uint8_t ver = is_nnue ? engine_version + 1 : engine_version;
+		solver->processProof(lines, ver);
+	}
+	else {
+		solver->stop();
+		setMode(SolverStatus::Manual);
+	}
+}
+
 void Evaluation::onSolvingStatusChanged()
 {
 	if (!solver || !solver->isSolving())
@@ -1860,6 +1943,28 @@ void Evaluation::showCurrentLine(bool show_curr_line)
 		ui->label_CurrentLine->setText(curr_pgn_line);
 	}
 	emit currentLineChanged(curr_pgn_line);
+}
+
+void Evaluation::showDebugInfo(bool show_debug_info)
+{
+	if (this->show_debug_info == show_debug_info)
+		return;
+	this->show_debug_info = show_debug_info;
+	if (!engine)
+		return;
+	if (show_debug_info)
+		connect(engine, SIGNAL(debugMessage(QString)), this, SLOT(onEngineDebug(const QString&)));
+	else
+		disconnect(engine, SIGNAL(debugMessage(QString)), this, SLOT(onEngineDebug(const QString&)));
+}
+
+void Evaluation::onEngineDebug(const QString& data)
+{
+	// Skip the positions of a proof: there can be many of them. The other lines of the proof
+	// ("proofroot", "proofreply", "proofend") are shown.
+	if (data.contains("): proof "))
+		return;
+	emit Message(data);
 }
 
 const QString& Evaluation::currentPGNline() const

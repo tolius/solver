@@ -799,7 +799,7 @@
             <number>1</number>
            </property>
            <property name="value">
-            <number>0</number>
+            <number>4</number>
            </property>
            <property name="orientation">
             <enum>Qt::Horizontal</enum>
@@ -865,6 +865,26 @@
          </property>
          <property name="checked">
           <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="m_showDebugInfo">
+         <property name="text">
+          <string>Show debug information</string>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="m_generatePartialBooks">
+         <property name="text">
+          <string>Generate partial books</string>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
          </property>
         </widget>
        </item>

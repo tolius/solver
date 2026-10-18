@@ -7,6 +7,7 @@
 #include "positioninfo.h"
 
 #include <QString>
+#include <QStringList>
 #include <QPointer>
 #include <QTimer>
 
@@ -59,6 +60,7 @@ struct LIB_EXPORT SolverSettings
 	int multiPV_stop_score;
 	quint32 multiPV_threshold_time;
 	qint16 score_limit;
+	int proof_time;
 };
 
 //struct LIB_EXPORT SolverStep
@@ -84,6 +86,12 @@ struct LIB_EXPORT SolverEvalResult
 	std::shared_ptr<SolutionEntry> data;
 	Chess::Move move;
 	bool is_only_move;
+};
+
+struct LIB_EXPORT ProofRequest
+{
+	Chess::Move move;
+	int mate;
 };
 
 enum class SolverMode
@@ -128,6 +136,7 @@ public:
 		idle, 
 		solving, 
 		waitingEval,
+		waitingProof,
 		postprocessing
 	};
 
@@ -147,6 +156,7 @@ public:
 	bool isCurrentBranch(Chess::Board* pos) const;
 	Chess::Side sideToWin() const;
 	std::shared_ptr<SolverSession> whatToSolve() const;
+	std::shared_ptr<ProofRequest> whatToProve() const;
 	pBoard positionToSolve() const;
 	bool isSolving() const;
 	bool isBusy() const;
@@ -158,11 +168,13 @@ public:
 	bool save(pBoard pos, Chess::Move move, std::shared_ptr<SolutionEntry> data, bool is_only_move, bool is_multi_pos);
 	void saveOverride(Chess::Board* pos, std::shared_ptr<SolutionEntry> data);
 	void process(pBoard pos, Chess::Move move, std::shared_ptr<SolutionEntry> data, bool is_only_move);
+	void processProof(const QStringList& lines, uint8_t engine_version);
 
 signals:
 	void Message(const QString& message, MessageType type = MessageType::std);
 	void clearLog();
 	void evaluatePosition();
+	void provePosition();
 	void updateCurrentSolution();
 	void solvingStatusChanged();
 	void newDataEvaluated(quint64 key);
@@ -181,9 +193,12 @@ protected:
 	void update_existing(pMove& move);
 	void analyse_position(SolverMove& move, SolverState& info);
 	void find_solution(SolverMove& move, SolverState& info, pMove& best_move);
-	void evaluate_position(SolverMove& move, SolverState& info, pMove& best_move, pMove& solver_move);
+	void evaluate_position(SolverMove& move, SolverState& info, pMove& best_move, pMove& solver_move, std::shared_ptr<SolutionEntry>& engine_entry);
 	pMove get_only_move(SolverMove& move, SolverState& info);
 	pMove get_engine_move(SolverMove& move, SolverState& info, bool is_super_boost);
+	pMove get_proven_move(const SolverMove& move) const;
+	void prove(const SolutionEntry& move);
+	void save_proof(const QStringList& lines, int mate, uint8_t engine_version);
 	void update_max_move(int16_t score, QString move_sequence = "");
 	bool is_stop_move(const SolverMove& m, const SolverState& info) const;
 	pMove get_existing(pBoard board) const;
@@ -218,6 +233,10 @@ protected:
 	std::map<uint64_t, quint64> new_positions;
 	std::shared_ptr<SolverSession> solver_session;
 	SolverEvalResult eval_result;
+	std::shared_ptr<SolutionEntry> engine_result; // of the last engine search
+	std::shared_ptr<ProofRequest> proof_request;
+	std::shared_ptr<QStringList> proof_result;
+	uint8_t proof_engine_version;
 	MapT prepared_transpositions;
 	std::vector<EntryRow> all_entries;
 
@@ -269,6 +288,14 @@ private:
 	bool is_solver_path;
 	size_t num_new_moves;
 	size_t num_warnings;
+	// Proofs
+	size_t num_proofs;
+	size_t num_proven_replies;
+	size_t num_proof_replies;
+	size_t num_proof_positions;
+	size_t num_proof_positions_solved; // proven after the solver had solved them in this run
+	size_t num_proven_moves;
+	size_t num_suboptimal_warnings; // not shown: caused by num_proof_positions_solved
 
 protected:
 	// Settings

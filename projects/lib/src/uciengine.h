@@ -60,6 +60,7 @@ class LIB_EXPORT UciEngine : public ChessEngine
 
 	signals:
 	    void infoMessage(const QString& data);
+	    void proofLine(const QString& line); // output of the "prove" command
 
 	private:
 		enum PonderState

@@ -693,6 +693,11 @@ void UciEngine::parseLine(const QString& line)
 
 		emitMove(move);
 	}
+	else if (command.startsWith(QLatin1String("proof"))
+	         || line.startsWith(QLatin1String("Unknown command: prove"))) // an engine without "prove"
+	{
+		emit proofLine(line);
+	}
 	else if (command == "readyok")
 	{
 		if (m_rePing)

@@ -29,6 +29,7 @@ constexpr static qint16 ESOLUTION_VALUE = 0xDD;
 constexpr static quint32 OVERRIDE_MASK = 0xFF00;
 constexpr static quint32 REAL_DEPTH_LIMIT = 200;
 constexpr static int MAX_MATE_ACCURACY = 8; // Settings: Solutions: Mate accuracy
+constexpr static int DEFAULT_MATE_ACCURACY = 4; // speed 50%, accuracy 50%
 
 constexpr static uint8_t LATEST_ENGINE_VERSION = 7; // +1 for NNUE, starting from 5
 
@@ -58,17 +59,18 @@ enum FileType : int
 	FileType_alts_lower = 7,
 	FileType_solution_lower = 8,
 	FileType_endgames_lower = 9, //
-	FileType_comments = 10,
-	FileType_DATA_END = 11,
-	FileType_BOOKS_START = 11,
-	FileType_book_upper = 11,
-	FileType_book_short = 12,
-	FileType_book = 13,
-	FileType_BOOKS_END = 14,
-	FileType_META_START = 14,
-	FileType_state = 14, //
-	FileType_spec = 15,
-	FileType_SIZE = 16
+	FileType_positions_engine = 10, // positions of the engine's proofs (lower level)
+	FileType_comments = 11,
+	FileType_DATA_END = 12,
+	FileType_BOOKS_START = 12,
+	FileType_book_upper = 12,
+	FileType_book_short = 13,
+	FileType_book = 14,
+	FileType_BOOKS_END = 15,
+	FileType_META_START = 15,
+	FileType_state = 15, //
+	FileType_spec = 16,
+	FileType_SIZE = 17
 };
 
 enum class EntrySource
@@ -173,6 +175,9 @@ struct SolverMove : public SolutionEntry
 
 	std::vector<std::shared_ptr<SolverMove>> moves;
 	quint32 size = 0;
+	// The longest line from here goes through a position that was solved before a shorter proof
+	// of it was found (the solver keeps the solved move; a re-run of the lower level uses the proof).
+	bool is_suboptimal = false;
 };
 
 

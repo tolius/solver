@@ -155,6 +155,7 @@ MainWindow::MainWindow(ChessGame* game, SettingsDialog* settingsDlg)
 	connect(settingsDlg, SIGNAL(engineNumThreadsChanged(int)), m_evaluation, SLOT(engineNumThreadsChanged(int)));
 	connect(settingsDlg, SIGNAL(boardUpdateFrequencyChanged(UpdateFrequency)), m_evaluation, SLOT(boardUpdateFrequencyChanged(UpdateFrequency)));
 	connect(settingsDlg, SIGNAL(showCurrentLineChanged(bool)), m_evaluation, SLOT(showCurrentLine(bool)));
+	connect(settingsDlg, SIGNAL(showDebugInfoChanged(bool)), m_evaluation, SLOT(showDebugInfo(bool)));
 
 	connect(CuteChessApplication::instance()->gameManager(), SIGNAL(finished()), this, SLOT(onGameManagerFinished()), Qt::QueuedConnection);
 

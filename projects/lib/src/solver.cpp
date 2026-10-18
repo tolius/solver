@@ -86,6 +86,7 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	s.multiPV_stop_time = variant::is_atomic ? 8 : int(s.std_engine_time * 0.50f); // 20
 	s.multiPV_stop_score = MATE_VALUE - 8;
 	s.multiPV_threshold_time = 15;
+	s.proof_time = 3;
 	endgame5_score_limit = MATE_VALUE - limit_win; // -20  // MATE_VALUE - 0 --> to evaluate all known 5-men endgames
 	to_recheck_endgames = false;
 	rechecked_good_endgames = 0;
@@ -102,6 +103,14 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	num_moves_from_solver = 0;
 	num_evaluated_endgames = 0;
 	num_warnings = 0;
+	num_proofs = 0;
+	num_proven_replies = 0;
+	num_proof_replies = 0;
+	num_proof_positions = 0;
+	num_proof_positions_solved = 0;
+	num_proven_moves = 0;
+	num_suboptimal_warnings = 0;
+	proof_engine_version = 0;
 	is_solver_path = true;  // if false  --> see start()
 	last_engine_key = 0;
 
@@ -267,6 +276,13 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	num_moves_from_solver = 0;
 	num_evaluated_endgames = 0;
 	num_warnings = 0;
+	num_proofs = 0;
+	num_proven_replies = 0;
+	num_proof_replies = 0;
+	num_proof_positions = 0;
+	num_proof_positions_solved = 0;
+	num_proven_moves = 0;
+	num_suboptimal_warnings = 0;
 	is_solver_path = true;
 	num_new_moves = 0;
 	bool is_ok = sol->mergeAllFiles();
@@ -285,6 +301,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	t_gui_update = t_log_update;
 	pMove t = tree.front();
 	pMove last_parent;
+	bool is_partial = false; // solving a sub-branch, not from the root of the solution
 	try
 	{
 		QStringList san_moves;
@@ -386,6 +403,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 			t = last_parent;
 		}
 		t->clearData(true);
+		is_partial = (board->MoveHistory().size() > sol->opening.size() + sol->branch.size());
 		tree_to_solve.push_back(t);
 		process_move(tree_to_solve, tree_state);
 	}
@@ -428,9 +446,31 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	emit Message(QString("Number of transpositions: %L1").arg(trans.size()));
 	emit Message(QString("Number of solution moves: %L1").arg(num_moves_from_solver));
 	emit Message(QString("Number of evaluated endgames: %L1").arg(num_evaluated_endgames));
+	if (!only_upper_level) {
+		emit Message(QString("Number of proofs: %L1, proven replies: %L2 of %L3, proof positions: %L4")
+		                 .arg(num_proofs)
+		                 .arg(num_proven_replies)
+		                 .arg(num_proof_replies)
+		                 .arg(num_proof_positions));
+		emit Message(QString("Number of proven moves: %L1").arg(num_proven_moves));
+		if (num_proof_positions_solved)
+			emit Message(QString("Number of positions proven after they had been solved: %L1, hidden warnings about longer lines: %L2")
+			                 .arg(num_proof_positions_solved)
+			                 .arg(num_suboptimal_warnings));
+	}
 	emit Message(QString("Number of warnings: %L1").arg(num_warnings));
 
-	bool is_created = create_book(t, num_opening_moves);
+	// Lines longer than their proofs: a re-run uses the proofs, so the book would be replaced anyway.
+	bool to_rerun = !only_upper_level && num_suboptimal_warnings > 0;
+	bool is_created = false;
+	if (to_rerun)
+		emit Message("Some lines are longer than proven: shorter proofs were found for positions that had already been solved. "
+		             "The book is not generated. Re-run the lower level to use the proofs (the proven positions don't need the engine).",
+		             MessageType::info);
+	else if (is_partial && !QSettings().value("solutions/generate_partial_books", false).toBool())
+		emit Message("The book is not generated because a sub-branch was solved (see \"Generate partial books\" in the settings).", MessageType::info);
+	else
+		is_created = create_book(t, num_opening_moves);
 	bool is_merged = sol->mergeAllFiles();
 	if (is_created && is_merged)
 		emit Message(QString("Book generation completed for %1.").arg(sol_name), MessageType::success);
@@ -544,6 +584,15 @@ void Solver::process(pBoard pos, Chess::Move move, std::shared_ptr<SolutionEntry
 	eval_result = { data, move, is_only_move };
 }
 
+void Solver::processProof(const QStringList& lines, uint8_t engine_version)
+{
+	if (status != Status::waitingProof)
+		return;
+
+	proof_result = make_shared<QStringList>(lines);
+	proof_engine_version = engine_version;
+}
+
 void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 {
 	if (status == Status::idle || status == Status::postprocessing)
@@ -583,6 +632,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 	if (is_their_turn)
 	{
 		int16_t worst_score = MATE_VALUE;
+		bool is_worst_suboptimal = false; // all replies with the worst score are suboptimal
 		auto legal_moves = board->legalMoves();
 		assert(!legal_moves.isEmpty()); // otherwise it's a loss
 		if (move->moves.empty()) {
@@ -648,8 +698,13 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 				signal_key = signal_new_data(board->key());
 			}
 			move->size += m->size;
-			if (m->score() < worst_score)
+			if (m->score() < worst_score) {
 				worst_score = m->score();
+				is_worst_suboptimal = m->is_suboptimal;
+			}
+			else if (m->score() == worst_score && !m->is_suboptimal) {
+				is_worst_suboptimal = false;
+			}
 			if (info.is_alt() && info.alt_steps < 0)
 				break;
 		}
@@ -658,8 +713,12 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 			signal_key = 0;
 		}
 		//assert(move->score() <= worst_score);
-		if (move->score() != UNKNOWN_SCORE && move->score() > ABOVE_EG && move->score() > worst_score 
-				&& !info.is_alt() && move->score() != FORCED_MOVE) {
+		bool is_worst_win = (move->score() != UNKNOWN_SCORE && move->score() > ABOVE_EG && move->score() > worst_score
+		                     && !info.is_alt() && move->score() != FORCED_MOVE);
+		if (is_worst_win && is_worst_suboptimal) {
+			num_suboptimal_warnings++;
+		}
+		else if (is_worst_win) {
 			QString move_stack = get_move_stack(board);
 			emit_message(QString("...WORST WIN %1! %2-->%3: Moves in %4")
 			                .arg(move->score() - worst_score)
@@ -670,6 +729,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 			//assert(move.score() <= worst_score + 1);  // error no greater than 1
 		}
 		move->set_score(worst_score);
+		move->is_suboptimal = is_worst_suboptimal;
 	}
 	else
 	{
@@ -712,11 +772,15 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 				if (is_signal)
 					emit newDataEvaluated(board->key());
 				//assert (move->score() <= ABOVE_EG || move->score() <= m->score() - 1);
-				if (move->score() != UNKNOWN_SCORE 
-						&& move->score() > ABOVE_EG 
-						&& move->score() > m->score() - 1 
-						&& !info.is_alt() 
-						&& move->score() != FORCED_MOVE) {
+				bool is_not_best = (move->score() != UNKNOWN_SCORE
+				                    && move->score() > ABOVE_EG
+				                    && move->score() > m->score() - 1
+				                    && !info.is_alt()
+				                    && move->score() != FORCED_MOVE);
+				if (is_not_best && m->is_suboptimal) {
+					num_suboptimal_warnings++;
+				}
+				else if (is_not_best) {
 					QString num_not_best = (m->score() > ABOVE_EG) ? QString::number(move->score() - (m->score() - 1)) : "!!";
 					emit_message(QString("...NOT BEST %1 %2-->%3! %4 in %5")
 					                .arg(num_not_best)
@@ -729,6 +793,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 				}
 				if (m->score() != FAKE_DRAW_SCORE)
 					move->set_score(m->score() - 1);
+				move->is_suboptimal = m->is_suboptimal;
 			}
 			//if (move->score() <= ABOVE_EG && s.score_limit == MATE_VALUE && info.alt_steps == NO_ALT_STEPS)
 			//	emit_message(QString("...Not winning or just a transposition: %1 in %2").arg(move->move(board)).arg(get_move_stack(board)));
@@ -793,6 +858,12 @@ void Solver::analyse_position(SolverMove& move, SolverState& info)
 			//update_max_move(best_move.score());  --> doesn't work because best_move was saved with the engine score, not the final score
 			// Check repetition
 			move.set_score(best_move->score() - 1);
+			// A proof found a shorter mate after the position had been solved: the line is longer
+			// than the proofs above expect (a re-run of the lower level uses the proof).
+			if (!only_upper_level && !to_copy_solution) {
+				auto proven = sol->bookEntry(board, FileType_positions_engine);
+				move.is_suboptimal = proven && proven->score() > best_move->score();
+			}
 			if (board->isRepetition(best_move->move(board))) {
 				auto msg = QString("!!! Repetition %1: %2").arg(best_move->san(board)).arg(get_move_stack(board));
 				throw runtime_error(msg.toStdString());
@@ -929,9 +1000,18 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 			if (!to_copy_solution && best_move->score() < MATE_VALUE - 267)
 				emit_message(QString(".....EGTB score %1: %2").arg(best_move->scoreText()).arg(get_move_stack(board)), MessageType::warning);
 		}
+		else if (best_move = get_proven_move(move); best_move)
+		{
+			num_proven_moves++;
+		}
 		else
 		{
-			evaluate_position(move, info, best_move, solver_move);
+			shared_ptr<SolutionEntry> engine_entry;
+			evaluate_position(move, info, best_move, solver_move, engine_entry);
+			// The engine's cache (TT) is useful for the proof of the engine's move only.
+			if (engine_entry && engine_entry->pgMove == best_move->pgMove && !best_move->is_overridden()
+			    && !only_upper_level && !to_copy_solution && engine_entry->score() > WIN_THRESHOLD)
+				prove(*engine_entry);
 		}
 		is_solver_path = (solver_move && solver_move->pgMove == best_move->pgMove) || (is_solver_Watkins && (board->plyCount() < sol->WatkinsStartingPly));
 		if (!info.is_alt())
@@ -971,7 +1051,7 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 		move.moves.push_back(best_move);
 }
 
-void Solver::evaluate_position(SolverMove& move, SolverState& info, pMove& best_move, pMove& solver_move)
+void Solver::evaluate_position(SolverMove& move, SolverState& info, pMove& best_move, pMove& solver_move, std::shared_ptr<SolutionEntry>& engine_entry)
 {
 	auto only_move = get_only_move(move, info);
 	if (to_copy_solution) {
@@ -994,7 +1074,10 @@ void Solver::evaluate_position(SolverMove& move, SolverState& info, pMove& best_
 	else {
 		// atomic: many moves have high scores, so a wide multi-PV search mostly wastes time
 		bool is_super_boost = !variant::is_atomic && solver_move && (is_solver_path || !is_solver_Watkins);
+		engine_result.reset();
 		best_move = get_engine_move(move, info, is_super_boost);
+		engine_entry = engine_result; // before the alternatives are evaluated (they use engine_result too)
+		engine_result.reset();
 	}
 	if (best_move->score() >= solver_stop_score
 		|| (info.is_alt() && info.alt_steps >= max_alt_steps)
@@ -1185,6 +1268,8 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 	auto sleep_time = 0ms;
 	status = Status::waitingEval;
 	emit evaluatePosition();
+	if (!board->MoveHistory().empty())
+		emit newDataEvaluated(board->MoveHistory().back().key); // highlight the move being solved now, not after the evaluation
 	while (true) {
 		t_gui_update = steady_clock::now();
 		qApp->processEvents();
@@ -1202,6 +1287,7 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 	if (eval_result.empty())
 		throw stopProcessing();
 	best_move = make_shared<SolverMove>(eval_result.data);
+	engine_result = make_shared<SolutionEntry>(*eval_result.data);
 	last_engine_key = board->key();
 
 	/// Update cache.
@@ -1255,6 +1341,112 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 
 	eval_result.clear();
 	return best_move;
+}
+
+Solver::pMove Solver::get_proven_move(const SolverMove& move) const
+{
+	if (only_upper_level || to_copy_solution)
+		return nullptr;
+	auto entry = sol->bookEntry(board, FileType_positions_engine);
+	if (!entry)
+		return nullptr;
+	// A proof finds a mate within its budget, not the shortest one. If a shorter mate is
+	// expected here, the engine searches for it (e.g. a proof of a longer mate found a
+	// longer line in this position).
+	if (move.score() != UNKNOWN_SCORE && move.score() > WIN_THRESHOLD && entry->score() - 1 < move.score())
+		return nullptr;
+	auto alt_move = get_alt_move();
+	if (alt_move && alt_move->is_overridden())
+		return nullptr;
+	auto proven_move = entry->move(board);
+	if (proven_move.isNull() || !board->isLegalMove(proven_move) || board->isRepetition(proven_move))
+		return nullptr;
+	return make_shared<SolverMove>(entry);
+}
+
+void Solver::prove(const SolutionEntry& move)
+{
+	int mate = MATE_VALUE - move.score();
+	proof_request = make_shared<ProofRequest>(ProofRequest{ move.move(board), mate });
+	proof_result.reset();
+
+	/// Prove.
+	auto sleep_time = 0ms;
+	status = Status::waitingProof;
+	emit provePosition();
+	while (true) {
+		t_gui_update = steady_clock::now();
+		qApp->processEvents();
+		if (proof_result)
+			break;
+		if (status != Status::waitingProof)
+			throw stopProcessing();
+		if (sleep_time < MAX_SLEEP_TIME)
+			sleep_time += 5ms;
+		this_thread::sleep_for(sleep_time);
+	}
+	status = Status::solving;
+
+	/// Process results.
+	auto lines = proof_result;
+	proof_result.reset();
+	proof_request.reset();
+	save_proof(*lines, mate, proof_engine_version);
+}
+
+void Solver::save_proof(const QStringList& lines, int mate, uint8_t engine_version)
+{
+	if (lines.isEmpty())
+		return; // not proven (e.g. the engine can't prove)
+
+	num_proofs++;
+	quint32 depth = min(static_cast<quint32>(2 * mate), REAL_DEPTH_LIMIT);
+	quint32 learn = (static_cast<quint32>(s.proof_time) << 16) | (static_cast<quint32>(engine_version) << 8) | depth;
+	shared_ptr<Chess::Board> pos(Chess::BoardFactory::create(variant::NAME));
+	vector<pair<quint64, SolutionEntry>> entries;
+	size_t num_errors = 0;
+	for (const auto& line : lines)
+	{
+		update_gui(); // a proof can have many positions
+		if (status != Status::solving)
+			break; // stopped: save what has been read (the walk falls back to the engine where a move is missing)
+		auto tokens = line.split(' ', Qt::SkipEmptyParts);
+		if (tokens.isEmpty())
+			continue;
+		if (tokens[0] == "proofreply") {
+			num_proof_replies++;
+			if (tokens.size() > 2 && tokens[2] == "ok")
+				num_proven_replies++;
+			continue;
+		}
+		if (tokens[0] != "proof")
+			continue;
+		// proof <fen> <move> <plies>
+		bool is_ok = (tokens.size() >= 4);
+		int plies = is_ok ? tokens.back().toInt(&is_ok) : 0;
+		Chess::Move move;
+		if (is_ok && plies > 0 && pos->setFenString(tokens.mid(1, tokens.size() - 3).join(' ')))
+			move = pos->moveFromLanString(tokens[tokens.size() - 2]);
+		if (move.isNull() || pos->sideToMove() != our_color) {
+			num_errors++;
+			continue;
+		}
+		qint16 score = MATE_VALUE - (plies + 1) / 2;
+		// Keep the shorter mate: then the mates get shorter along the stored moves, so they can't form a cycle.
+		auto old_entry = sol->bookEntry(pos.get(), FileType_positions_engine);
+		if (old_entry && old_entry->score() >= score)
+			continue;
+		SolutionEntry entry(OpeningBook::moveToBits(pos->genericMove(move)), reinterpret_cast<quint16&>(score), learn);
+		entries.emplace_back(pos->key(), entry);
+		if (positions.find(pos->key()) != positions.end())
+			num_proof_positions_solved++; // saved anyway: a re-run of the lower level uses it
+	}
+	sol->addToBook(entries, FileType_positions_engine);
+	num_proof_positions += entries.size();
+	if (num_errors)
+		emit_message(QString("Failed to read %1 proof lines: %2").arg(num_errors).arg(get_move_stack(board)), MessageType::warning);
+	if (status != Status::solving)
+		throw stopProcessing();
 }
 
 void Solver::update_max_move(int16_t score, QString move_sequence)
@@ -1484,6 +1676,13 @@ std::shared_ptr<SolverSession> Solver::whatToSolve() const
 	return solver_session;
 }
 
+std::shared_ptr<ProofRequest> Solver::whatToProve() const
+{
+	if (status != Status::waitingProof)
+		return nullptr;
+	return proof_request;
+}
+
 std::shared_ptr<Chess::Board> Solver::positionToSolve() const
 {
 	return board;
@@ -1491,7 +1690,7 @@ std::shared_ptr<Chess::Board> Solver::positionToSolve() const
 
 bool Solver::isSolving() const
 {
-	return (status == Status::solving) || (status == Status::waitingEval);
+	return (status == Status::solving) || (status == Status::waitingEval) || (status == Status::waitingProof);
 }
 
 bool Solver::isBusy() const
@@ -1565,7 +1764,7 @@ bool Solver::create_book(pMove tree_front, int num_opening_moves)
 		QString state_param = only_upper_level ? "state_upper_level" : "state_lower_level";
 		bool is_full = is_renamed && skip_branches.empty() && fi.exists();
 		int state_value = is_full ? (int)SolutionInfoState::all_branches : (int)SolutionInfoState::unknown;
-		if (num_warnings == 0)
+		if (num_warnings == 0 && num_suboptimal_warnings == 0) // the hidden warnings: the lines aren't the shortest yet
 			state_value |= (int)SolutionInfoState::improved;
 		s.setValue(state_param, state_value);
 		QString timestamp_param = only_upper_level ? "timestamp_upper_level" : "timestamp_lower_level";

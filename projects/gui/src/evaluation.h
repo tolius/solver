@@ -158,6 +158,7 @@ public slots:
 	void fontSizeChanged(int size);
 	void boardUpdateFrequencyChanged(UpdateFrequency frequency);
 	void showCurrentLine(bool show_curr_line);
+	void showDebugInfo(bool show_debug_info);
 	void gameLineChanged();
 
 signals:
@@ -187,6 +188,9 @@ private slots:
 	void onSyncToggled(bool flag);
 	void onMultiPVClicked(int multiPV);
 	void onEvaluatePosition();
+	void onProvePosition();
+	void onEngineProof(const QString& line);
+	void onEngineDebug(const QString& data);
 	void onSolvingStatusChanged();
 	void onUpdateEval();
 	void onLLnodesChanged(int);
@@ -212,6 +216,7 @@ private:
 	void reportWinStatus(WinStatus status);
 	void startEngine();
 	void stopEngine(bool restart = false);
+	void stopProof();
 	QStringList process_moves(const MoveEvaluation& eval);
 	void processEngineOutput(const MoveEvaluation& eval, const QString& best_move);
 	void updateBadMove(const QString& san);
@@ -277,6 +282,10 @@ private:
 	bool is_position_update;
 	bool is_restart;
 	bool to_keep_solving;
+	bool show_debug_info;
+	bool can_prove;
+	bool is_proving;
+	QStringList proof_lines;
 	std::chrono::steady_clock::time_point t_last_not_win_warning;
 
 	EngineSession session;

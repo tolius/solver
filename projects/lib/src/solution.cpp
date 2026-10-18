@@ -96,6 +96,7 @@ void Solution::initFilenames()
 	filenames[FileType_alts_lower] = QString("%1_alt_low.%2").arg(name).arg(DATA_EXT);
 	filenames[FileType_solution_lower] = QString("%1_sol_low.%2").arg(name).arg(DATA_EXT);
 	filenames[FileType_endgames_lower] = QString("%1_eg_low.%2").arg(name).arg(DATA_EXT);
+	filenames[FileType_positions_engine] = QString("%1_pos_eng.%2").arg(name).arg(DATA_EXT);
 	filenames[FileType_comments] = QString("%1_comments.%2").arg(name).arg(TDATA_EXT);
 	filenames[FileType_book_upper] = QString("%1_up.%2").arg(name).arg(DATA_EXT);
 	filenames[FileType_book_short] = QString("%1_short.%2").arg(name).arg(DATA_EXT);
@@ -243,7 +244,7 @@ void Solution::activate(bool send_msg)
 	loadBook();
 
 	// Read alts, positions, and solution books
-	for (FileType type : { FileType_alts_upper, FileType_alts_lower, FileType_positions_upper, FileType_positions_lower, FileType_solution_upper, FileType_solution_lower })
+	for (FileType type : { FileType_alts_upper, FileType_alts_lower, FileType_positions_upper, FileType_positions_lower, FileType_positions_engine, FileType_solution_upper, FileType_solution_lower })
 	{
 		QString path_pos = path(type);
 		QFileInfo fi_pos(path_pos);
@@ -1179,6 +1180,22 @@ void Solution::addToBook(std::shared_ptr<Chess::Board> board, uint64_t data, Fil
 	addToBook(row, type);
 	if (type < data_new.size())
 		data_new[type][board->key()] = data;
+}
+
+void Solution::addToBook(const std::vector<std::pair<quint64, SolutionEntry>>& entries, FileType type)
+{
+	// Opens the file once (many entries, e.g. of a proof).
+	auto book_path = path(type, FileSubtype::New).toStdString();
+	ofstream file(book_path, ios::binary | ios::out | ios::app);
+	for (const auto& [key, entry] : entries)
+	{
+		if (!entry.pgMove)
+			continue;
+		auto row = entry_to_bytes(key, entry);
+		file.write(row.data(), row.size());
+		if (type < data_new.size())
+			data_new[type][key] = entry;
+	}
 }
 
 void Solution::addToBook(const EntryRow& row, FileType type) const

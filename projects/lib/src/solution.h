@@ -108,6 +108,7 @@ public:
 	void addToBook(std::shared_ptr<Chess::Board> board, const SolutionEntry& entry, FileType type);
 	void addToBook(quint64 key, const SolutionEntry& entry, FileType type);
 	void addToBook(std::shared_ptr<Chess::Board> board, uint64_t data, FileType type);
+	void addToBook(const std::vector<std::pair<quint64, SolutionEntry>>& entries, FileType type);
 	std::vector<SolutionEntry> eSolutionEntries(std::shared_ptr<Chess::Board> board, bool use_cache = true);
 	std::vector<SolutionEntry> eSolutionEntries(Chess::Board* board, bool use_cache = true);
 	QString bookFolder() const;
