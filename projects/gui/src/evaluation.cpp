@@ -697,7 +697,7 @@ void Evaluation::onEngineReady()
 			}
 			else if (ok) {
 				engine_version =
-				      (261018 <= num && num <= 261020) ? 7 // fix best move output, add prove command
+				      (261018 <= num && num <= 261025) ? 7 // fix best move output, add prove command, root split
 				    : (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
 				    : (240226 <= num && num <= 240630) ? 3 // use F-SF depths, use new EGTB

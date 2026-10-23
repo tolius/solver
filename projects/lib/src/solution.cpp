@@ -717,8 +717,11 @@ QString Solution::positionInfo(std::shared_ptr<Chess::Board> board)
 	auto alt_entry = bookEntry(board, FileType_alts_upper);
 	if (!alt_entry)
 		alt_entry = bookEntry(board, FileType_alts_lower);
+	auto proof_entry = bookEntry(board, FileType_positions_engine);
+	if (proof_entry && entry && proof_entry->pgMove == entry->pgMove && proof_entry->score() == entry->score())
+		proof_entry.reset(); // the same as the saved move
 	auto esol_entries = eSolutionEntries(board);
-	if (!entry && !alt_entry && esol_entries.empty())
+	if (!entry && !alt_entry && !proof_entry && esol_entries.empty())
 		return "";
 
 	QString info;
@@ -748,6 +751,13 @@ QString Solution::positionInfo(std::shared_ptr<Chess::Board> board)
 		           .arg(san == alt_san ? "" : QString(" &rarr;&nbsp;%1").arg(alt_san))
 		           .arg(alt_entry->is_overridden() ? "Overridden" : "Alt");
 	}
+	if (proof_entry) {
+		info = QString("%1%2P:&nbsp;<b>%3 %4</b>")
+		           .arg(info)
+		           .arg(info.isEmpty() ? "" : " ")
+		           .arg(proof_entry->san(board))
+		           .arg(proof_entry->getScore(false));
+	}
 	if (!esol_entries.empty()) {
 		auto& esol_entry = esol_entries.front();
 		quint32 num = esol_entry.nodes();
@@ -757,7 +767,7 @@ QString Solution::positionInfo(std::shared_ptr<Chess::Board> board)
 		           .arg(esol_entry.san(board))
 		           .arg(num_nodes);
 	}
-	if (entry || alt_entry)
+	if (entry || alt_entry || proof_entry)
 		return "Saved: " + info;
 	return info;
 }
