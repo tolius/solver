@@ -1328,9 +1328,28 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 			best_move->set_score(score);
 	}
 
+	// The engine has failed to restore the expected mate (dont_lose_winning_sequence): mark the move
+	// as searched long enough. Otherwise it is searched again in every run: its time is the time of
+	// its best line, which is usually not above max_search_time (the node limit by default).
+	bool is_restore_failed = s.dont_lose_winning_sequence && !eval_result.is_only_move
+		&& !move.isNull() && move.score() != UNKNOWN_SCORE && abs(move.score()) > REAL_MATE
+		&& abs(best_move->score()) <= abs(move.score()) && best_move->time() <= max_search_time;
+	if (is_restore_failed) {
+		emit_message(QString("...Restore failed %1: %2->%3, t=%4 marked as %5: %6")
+		                 .arg(best_move->san(board))
+		                 .arg(move.scoreText())
+		                 .arg(best_move->scoreText())
+		                 .arg(best_move->time())
+		                 .arg(static_cast<quint32>(max_search_time) + 1)
+		                 .arg(get_move_stack(board)),
+		             MessageType::info);
+		best_move->set_time(static_cast<quint32>(max_search_time) + 1);
+	}
+
 	if (!old_best_move
 		|| depth >= old_best_move_depth
 		|| is_more_time
+		|| is_restore_failed
 		|| eval_result.is_only_move
 		|| old_best_move_depth == ESOLUTION_VALUE
 		|| is_score_better
