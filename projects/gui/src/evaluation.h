@@ -268,6 +268,7 @@ private:
 	int d_progress;
 	int no_progress_time;
 	float max_depth_coef;
+	int extra_engine_time;
 	int best_score;
 	int abs_score;
 	bool is_endgame;

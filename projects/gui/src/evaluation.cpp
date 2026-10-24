@@ -42,8 +42,8 @@ using namespace std::chrono;
 constexpr static quint64 NODES_PER_S = 1'500'000;
 constexpr static quint64 NNUE_NODES_PER_S = NODES_PER_S / 3; // the engine with NNUE is 3 times slower
 constexpr static int NO_PROGRESS_TIME = 12; // [s]
-constexpr static int NO_PROGRESS_TIME_PER_ACCURACY = 6; // [s]
-constexpr static float MAX_DEPTH_COEF_PER_ACCURACY = 0.03f;
+constexpr static int NO_PROGRESS_TIME_PER_ACCURACY = 15; // [s]
+constexpr static float MAX_DEPTH_COEF_PER_ACCURACY = 0.05f;
 constexpr static int NO_PROGRESS_DEPTH = 10;
 constexpr static int EG_WIN_THRESHOLD = 15200;
 constexpr static int START_DEPTH = 10;
@@ -475,6 +475,8 @@ void Evaluation::clearEvals()
 	int mate_accuracy = std::clamp(QSettings().value("solutions/mate_accuracy", DEFAULT_MATE_ACCURACY).toInt(), 0, MAX_MATE_ACCURACY);
 	no_progress_time = NO_PROGRESS_TIME + NO_PROGRESS_TIME_PER_ACCURACY * mate_accuracy;
 	max_depth_coef = 1.0f + MAX_DEPTH_COEF_PER_ACCURACY * mate_accuracy;
+	extra_engine_time = std::clamp(QSettings().value("solutions/extra_engine_time", DEFAULT_EXTRA_ENGINE_TIME).toInt(),
+	                               DEFAULT_EXTRA_ENGINE_TIME, DEFAULT_EXTRA_ENGINE_TIME * MAX_EXTRA_ENGINE_TIME_PERCENT / 100);
 	best_score = MoveEvaluation::NULL_SCORE;
 	abs_score = MoveEvaluation::NULL_SCORE;
 	is_score_ok = true;
@@ -1168,7 +1170,11 @@ void Evaluation::startEngine()
 		updateClearCaches();
 	}
 	engine->setOption("MultiPV", session.multi_pv);
-	quint64 num_nodes = (solver && session.is_auto) ? solver->settings().max_search_time / 2 * nodesPerS() : 0;
+	quint64 num_nodes = 0;
+	if (solver && session.is_auto) {
+		const auto& s = solver->settings();
+		num_nodes = std::max(s.max_search_time / 2, s.std_engine_time + extra_engine_time) * nodesPerS();
+	}
 	engine->go(board_.get(), num_nodes);
 	if (!to_repeat) {
 		std::lock_guard<std::mutex> lock(eval_data.mtx);
@@ -1620,11 +1626,11 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 		if (ti > s.std_engine_time)
 		{
 			// Check if progress is expected
-			if (!is_score_ok || !no_progress || (abs_score <= 15'000 && progress_time < s.add_engine_time / 5)
+			if (!is_score_ok || !no_progress || (abs_score <= 15'000 && progress_time < extra_engine_time / 5)
 			    || (15'000 < abs_score && abs_score <= ABOVE_EG) || (progress_time <= 0)
-			    || (depth + s.add_engine_time / progress_time > get_max_depth(abs_score + 1, num_pieces, max_depth_coef)))
+			    || (depth + extra_engine_time / progress_time > get_max_depth(abs_score + 1, num_pieces, max_depth_coef)))
 			{
-				ti -= s.add_engine_time;
+				ti -= extra_engine_time;
 			}
 			if (is_score_ok)
 			{
@@ -1639,8 +1645,8 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 				                                   : QString("%1-->%2").arg(score_to_text(abs_score)).arg(score_to_text(abs(move_score) + 1));
 				if (best_time - t_progress > s.std_engine_time && best_score < MATE_VALUE - 28)
 				{
-					if (progress_time < s.add_engine_time) {
-						ti -= s.add_engine_time;
+					if (progress_time < extra_engine_time) {
+						ti -= extra_engine_time;
 						reportStatusInfo("Restoring short win", info_target);
 					}
 					else {

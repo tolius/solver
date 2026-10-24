@@ -63,13 +63,11 @@ Transposition::Transposition(quint32 num_nodes, MapT& sub_saved_positions, MapT&
 Solver::Solver(std::shared_ptr<Solution> solution)
 {
 	sol = solution;
-	is_final_assembly = false; // !only_upper_level && !branch
 	limit_win = 30;
 	set_mode(SolverMode::Standard);
 	min_winning_sequence = 1;
 	to_fix_engine_v0 = !true;
 	force_cached_transpositions = true;
-	s.add_engine_time_to_ensure_winning_sequence = 5 * s.add_engine_time;
 	s.min_score = -500;
 	s.score_to_add_time = 1100;
 	solver_score = 1400;
@@ -116,9 +114,6 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 
 	//tree = None
 	num_new_moves = 0;
-
-	/// Engine
-	s.max_search_time = (s.std_engine_time + s.add_engine_time + s.add_engine_time_to_ensure_winning_sequence);
 
 	/// State
 	status = Status::idle;
@@ -170,6 +165,8 @@ void Solver::set_mode(SolverMode mode)
 	to_allow_override_when_copying = (mode == SolverMode::Copy_Watkins_Override || mode == SolverMode::Copy_Watkins_EG);
 
 	check_depth_limit = !to_copy_solution;
+	// Final assembly: the saved moves are used without re-checking (e.g. to generate the book of a solved solution)
+	is_final_assembly = QSettings().value("solutions/final_assembly", false).toBool();
 	s.dont_lose_winning_sequence = !to_copy_solution && !is_final_assembly;
 	s.to_reensure_winning_sequence = !to_copy_solution && !is_final_assembly;
 	max_num_iterations = to_copy_solution ? 10'000'000 : 100'000'000;
@@ -190,7 +187,11 @@ void Solver::set_level(bool upper_level)
 	s.score_limit = only_upper_level ? (MATE_VALUE - limit_win) : (MATE_VALUE - 0);
 	score_hard_limit = only_upper_level ? (MATE_VALUE - 7) : (MATE_VALUE - 0);
 	s.std_engine_time = variant::is_atomic ? 290 : 190;
-	s.add_engine_time = 150;
+	// The base of the time limits of saved moves (the setting "Extra engine time" changes only
+	// the extra search time in Evaluation, so solved positions are not re-searched because of it)
+	s.add_engine_time = DEFAULT_EXTRA_ENGINE_TIME;
+	s.add_engine_time_to_ensure_winning_sequence = 5 * s.add_engine_time;
+	s.max_search_time = (s.std_engine_time + s.add_engine_time + s.add_engine_time_to_ensure_winning_sequence);
 	if (!to_copy_solution)
 		evaluate_endgames = !upper_level;
 }
@@ -888,7 +889,7 @@ void Solver::analyse_position(SolverMove& move, SolverState& info)
 			    || (win_len >= win_threshold && line_to_log.win_len >= win_threshold && win_len <= line_to_log.win_len)
 			    || (win_len <  win_threshold && line_to_log.win_len <  win_threshold && win_len >= line_to_log.win_len))
 			{
-				line_to_log.text = QString("%1 #%2: %3  %4")
+				line_to_log.text = QString("%L1 #%2: %3  %4")
 			                          .arg(num_processed)
 			                          .arg(max_num_moves)
 			                          .arg(get_move_stack(board, false))
@@ -1213,7 +1214,7 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 	if (best_move && best_move->is_overridden())
 		return best_move;
 
-	float max_search_time = 0.50f * (s.std_engine_time + s.add_engine_time + s.add_engine_time_to_ensure_winning_sequence);
+	float max_search_time = 0.50f * s.max_search_time;
 	quint32 old_best_move_depth = best_move ? best_move->depth() : 0;
 	bool is_score_ok = !s.to_reensure_winning_sequence 
 		|| move.isNull()

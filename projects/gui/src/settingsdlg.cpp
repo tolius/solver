@@ -34,7 +34,7 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 	ui->m_egtbPath->setText(QDir::toNativeSeparators(QString::fromStdString((path_exe / "EGTB").generic_string())));
 	ui->m_WatkinsPath->setText(QDir::toNativeSeparators(QString::fromStdString((path_exe / "Watkins").generic_string())));
 	if (!variant::HAS_WATKINS) {
-		for (QWidget* w : std::initializer_list<QWidget*>{ ui->label_3, ui->m_WatkinsPath, ui->groupBox_moveOrder, ui->m_showWatkinsForOpponent, ui->label_9 })
+		for (QWidget* w : std::initializer_list<QWidget*>{ ui->label_3, ui->m_WatkinsPath, ui->groupBox_moveOrder, ui->m_showWatkinsForOpponent })
 			w->setVisible(false);
 	}
 
@@ -224,6 +224,12 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		}
 	);
 
+	connect(ui->m_finalAssembly, &QCheckBox::toggled, this,
+		[=](bool checked) {
+			QSettings().setValue("solutions/final_assembly", checked);
+		}
+	);
+
 	connect(ui->m_clearLogWhenAutoStarted, &QCheckBox::toggled, this, 
 		[=](bool checked) {
 			QSettings().setValue("solutions/clear_log_when_Auto_started", checked);
@@ -304,6 +310,28 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 			update_mate_accuracy_labels(value);
 		}
 	);
+
+	// Shown in % of the default (100%, 120%, ...), saved in seconds
+	constexpr static int EXTRA_TIME_STEP_PERCENT = 20;
+	constexpr static int extra_time_step = DEFAULT_EXTRA_ENGINE_TIME * EXTRA_TIME_STEP_PERCENT / 100; // [s]
+	auto extra_engine_time = [](int value) { return DEFAULT_EXTRA_ENGINE_TIME + extra_time_step * value; };
+	auto update_extra_engine_time_label = [this](int value)
+	{
+		ui->m_label_ExtraEngineTime->setText(tr("%1%").arg(100 + EXTRA_TIME_STEP_PERCENT * value));
+	};
+	ui->m_slider_ExtraEngineTime->setMaximum((MAX_EXTRA_ENGINE_TIME_PERCENT - 100) / EXTRA_TIME_STEP_PERCENT);
+	ui->m_label_ExtraEngineTime->setMinimumWidth(ui->m_label_ExtraEngineTime->fontMetrics().horizontalAdvance(
+		tr("%1%").arg(MAX_EXTRA_ENGINE_TIME_PERCENT)));
+	int saved_time = QSettings().value("solutions/extra_engine_time", DEFAULT_EXTRA_ENGINE_TIME).toInt();
+	ui->m_slider_ExtraEngineTime->setValue((saved_time - DEFAULT_EXTRA_ENGINE_TIME + extra_time_step / 2) / extra_time_step);
+	update_extra_engine_time_label(ui->m_slider_ExtraEngineTime->value());
+	connect(ui->m_slider_ExtraEngineTime, &QSlider::valueChanged, this,
+		[=](int value)
+		{
+			QSettings().setValue("solutions/extra_engine_time", extra_engine_time(value));
+			update_extra_engine_time_label(value);
+		}
+	);
 }
 
 SettingsDialog::~SettingsDialog()
@@ -359,6 +387,7 @@ void SettingsDialog::readSettings()
 
 	s.beginGroup("solutions");
 	ui->m_lowerLevel->setChecked(s.value("auto_lower_level", false).toBool());
+	ui->m_finalAssembly->setChecked(s.value("final_assembly", false).toBool());
 	ui->m_clearLogWhenAutoStarted->setChecked(s.value("clear_log_when_Auto_started", true).toBool());
 	ui->m_logTranspositions->setChecked(s.value("log_transpositions", true).toBool());
 	ui->m_showDebugInfo->setChecked(s.value("show_debug_info", false).toBool());

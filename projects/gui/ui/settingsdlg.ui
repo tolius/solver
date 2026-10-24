@@ -779,7 +779,7 @@
          <item>
           <widget class="QLabel" name="label_MateAccuracy">
            <property name="text">
-            <string>Mate accuracy:</string>
+            <string>Mate search:</string>
            </property>
           </widget>
          </item>
@@ -819,6 +819,52 @@
         </layout>
        </item>
        <item>
+        <layout class="QHBoxLayout" name="horizontalLayout_ExtraEngineTime">
+         <property name="bottomMargin">
+          <number>6</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="label_ExtraEngineTime">
+           <property name="text">
+            <string>Extra engine time:</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QSlider" name="m_slider_ExtraEngineTime">
+           <property name="toolTip">
+            <string>The time the engine continues to search after the standard time while a shorter mate is expected.</string>
+           </property>
+           <property name="maximum">
+            <number>40</number>
+           </property>
+           <property name="pageStep">
+            <number>5</number>
+           </property>
+           <property name="value">
+            <number>0</number>
+           </property>
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="tickPosition">
+            <enum>QSlider::TicksBelow</enum>
+           </property>
+           <property name="tickInterval">
+            <number>5</number>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="m_label_ExtraEngineTime">
+           <property name="text">
+            <string>100%</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
         <widget class="QCheckBox" name="m_lowerLevel">
          <property name="text">
           <string>Continue to solve at the lower level after completing the solution at the upper level</string>
@@ -826,24 +872,27 @@
         </widget>
        </item>
        <item>
-        <widget class="QCheckBox" name="m_showWatkinsForOpponent">
+        <widget class="QCheckBox" name="m_finalAssembly">
+         <property name="toolTip">
+          <string>Saved moves are not searched again when their mate is not shorter than expected, and new searches do not continue until they find the expected mate. Useful to re-solve a finished solution and generate its book.</string>
+         </property>
          <property name="text">
-          <string>Show the number of Watkins nodes for the losing side's moves, if available</string>
+          <string>Use saved moves without re-checking them (final assembly)</string>
          </property>
          <property name="checked">
-          <bool>true</bool>
+          <bool>false</bool>
          </property>
         </widget>
        </item>
        <item>
-        <widget class="QLabel" name="label_9">
-         <property name="text">
+        <widget class="QCheckBox" name="m_showWatkinsForOpponent">
+         <property name="toolTip">
           <string>This may slow down navigating through the moves.</string>
          </property>
-         <property name="textFormat">
-          <enum>Qt::AutoText</enum>
+         <property name="text">
+          <string>Show the number of Watkins nodes for the losing side's moves, if available</string>
          </property>
-         <property name="wordWrap">
+         <property name="checked">
           <bool>true</bool>
          </property>
         </widget>
