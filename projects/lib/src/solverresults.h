@@ -29,6 +29,7 @@ private:
 	void shorten_move();
 	std::shared_ptr<SolutionEntry> get_engine_data();
 	std::shared_ptr<SolutionEntry> get_alt_data();
+	bool is_proven_only() const;
 
 private:
 	// Verifier
@@ -62,6 +63,7 @@ private:
 	size_t s_stop_hard_score;
 	size_t s_stop_win;
 	size_t s_stop_engine_no_data;
+	size_t s_stop_proven;
 	size_t s_skip_branches;
 	qint16 s_max_not_best;
 	std::set<quint64> s_positions_processed;

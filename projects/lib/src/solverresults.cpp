@@ -520,6 +520,7 @@ void SolverResults::shorten()
 		s_stop_hard_score = 0;
 		s_stop_win = 0;
 		s_stop_engine_no_data = 0;
+		s_stop_proven = 0;
 		s_skip_branches = 0;
 		s_max_not_best = 0;
 		s_positions_processed.clear();
@@ -558,6 +559,7 @@ void SolverResults::shorten()
 				emit Message(QString("Stop due to Hard Score Limit: %L1").arg(s_stop_hard_score));
 				emit Message(QString("Stop due to Win:              %L1").arg(s_stop_win));
 				emit Message(QString("Stop due to NO ENGINE DATA:   %L1").arg(s_stop_engine_no_data));
+				emit Message(QString("Stop before proven positions: %L1").arg(s_stop_proven));
 				emit Message(QString("Stop due to Skip Branches:    %L1").arg(s_skip_branches));
 				emit Message(QString("Max not best delta: %1").arg(s_max_not_best));
 				emit Message("Creating a book...");
@@ -623,6 +625,13 @@ std::shared_ptr<SolutionEntry> SolverResults::get_engine_data()
 	return nullptr;
 }
 
+bool SolverResults::is_proven_only() const
+{
+	return !sol->bookEntry(board, FileType_positions_lower)
+	    && !sol->bookEntry(board, FileType_positions_upper)
+	    && sol->bookEntry(board, FileType_positions_engine);
+}
+
 std::shared_ptr<SolutionEntry> SolverResults::get_alt_data()
 {
 	auto alt_entry = sol->bookEntry(board, FileType_alts_lower);
@@ -678,11 +687,17 @@ void SolverResults::shorten_move()
 	if (moves.size() != 1)
 		throw runtime_error(QString("Incorrect number of book entries: %1").arg(moves.size()).toStdString());
 	auto& book_entry = moves.front();
+	size_t num_pieces = board->numPieces();
+	bool is_endgame = (!s_evaluate_endgames && num_pieces <= s_endgame_depth);
+	if (!is_endgame && is_proven_only())
+	{
+		s_stop_proven++;
+		s_positions_processed.insert(board->key());
+		return;
+	}
 	auto row = entry_to_bytes(board->key(), book_entry);
 	all_entries.push_back(row);
 	qint16 score = book_entry.score();
-	size_t num_pieces = board->numPieces();
-	bool is_endgame = (!s_evaluate_endgames && num_pieces <= s_endgame_depth);
 	if (score <= s_score_hard_limit)
 	{
 		if (!is_endgame)
