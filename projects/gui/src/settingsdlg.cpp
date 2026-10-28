@@ -167,6 +167,14 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		        emit logUpdateFrequencyChanged(value_to_frequency(val));
 	        });
 
+	ui->m_maxLinesPerMateSpin->setValue(s.value("max_lines_per_mate", 10).toInt());
+	connect(ui->m_maxLinesPerMateSpin, qOverload<int>(&QSpinBox::valueChanged), this,
+		[=](int val)
+		{
+			QSettings().setValue("solver/max_lines_per_mate", val); // used from the next run
+		}
+	);
+
 	SolverMoveOrder move_order = value_to_move_order(s.value("move_order", (int)SolverMoveOrder::Default).toInt());
 	std::map<SolverMoveOrder, QRadioButton*> radio_MoveOrder = {
 		{ SolverMoveOrder::Default,         ui->m_radio_moveOrder_Default         },

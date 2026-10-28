@@ -95,6 +95,8 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	to_save_only_moves = false;
 	s.show_gui = true; //only_upper_level
 	to_print_all_max = true; // = to_copy_solution;
+	max_lines_per_mate = -1; // read in start()
+	num_max_lines = 0;
 
 	
 	num_processed = 0;
@@ -276,6 +278,8 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	new_positions.clear();
 	researched_positions.clear();
 	max_num_moves = 0;
+	num_max_lines = 0;
+	max_lines_per_mate = QSettings().value("solver/max_lines_per_mate", 10).toInt(); // -1: all
 	num_processed = 0;
 	num_moves_from_solver = 0;
 	num_evaluated_endgames = 0;
@@ -1561,18 +1565,24 @@ void Solver::update_max_move(int16_t score, QString move_sequence)
 	//	new_num_moves -= 1
 	if ((new_num_moves <= max_num_moves) && (!to_print_all_max || new_num_moves != max_num_moves))
 		return;
-	if (new_num_moves > max_num_moves)
-		max_num_moves = new_num_moves;
-	auto move_stack = get_move_stack(board, false);
-	if (!move_sequence.isEmpty())
-		move_sequence = " " + move_sequence;
+	bool is_new_max = (new_num_moves > max_num_moves);
+	if (is_new_max)
+		set_max_num_moves(new_num_moves);
 	if (mate_in <= WIN_THRESHOLD) {
-		if (new_num_moves > max_num_moves)
+		if (!to_log_max_line())
+			return;
+		auto move_stack = get_move_stack(board, false);
+		if (!move_sequence.isEmpty())
+			move_sequence = " " + move_sequence;
+		if (is_new_max)
 			onLogUpdate();
-		emit_message(QString("MAX #%1: %2%3").arg(new_num_moves).arg(move_stack).arg(move_sequence), 
-			new_num_moves > max_num_moves ? MessageType::info : MessageType::std, true);
+		emit_message(QString("MAX #%1: %2%3").arg(new_num_moves).arg(move_stack).arg(move_sequence),
+			is_new_max ? MessageType::info : MessageType::std, true);
 	}
 	else {
+		auto move_stack = get_move_stack(board, false);
+		if (!move_sequence.isEmpty())
+			move_sequence = " " + move_sequence;
 		emit_message(QString("..WRONG win_in=%1: %2 %3").arg(mate_in).arg(move_stack).arg(move_sequence), MessageType::warning);
 	}
 }
@@ -1727,10 +1737,12 @@ void Solver::add_existing(const SolverMove& move, bool is_stop_move)
 		//if board.turn == chess.WHITE:
 		//	new_num_moves -= 1
 		if (new_num_moves > max_num_moves) {
-			max_num_moves = new_num_moves;
-			onLogUpdate();
-			auto move_stack = get_move_stack(board, false);
-			emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::info, true);
+			set_max_num_moves(new_num_moves);
+			if (to_log_max_line()) {
+				onLogUpdate();
+				auto move_stack = get_move_stack(board, false);
+				emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::info, true);
+			}
 		}
 		return;
 	}
@@ -1740,20 +1752,34 @@ void Solver::add_existing(const SolverMove& move, bool is_stop_move)
 	}
 	if (!to_update_max_only_when_finish) {
 		if (new_num_moves > max_num_moves) {
-			max_num_moves = new_num_moves;
-			if (is_stop_move) {
+			set_max_num_moves(new_num_moves);
+			if (is_stop_move && to_log_max_line()) {
 				onLogUpdate();
 				auto move_stack = get_move_stack(board, false);
 				emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::info, true);
 			}
 		}
-		else if (to_print_all_max && new_num_moves == max_num_moves && is_stop_move) {
+		else if (to_print_all_max && new_num_moves == max_num_moves && is_stop_move && to_log_max_line()) {
 			onLogUpdate();
 			auto move_stack = get_move_stack(board, false);
 			emit_message(QString("nMAX #%1: %2").arg(new_num_moves).arg(move_stack));
 		}
 	}
 	positions[board->key()] = move.toBytes();
+}
+
+void Solver::set_max_num_moves(int16_t num_moves)
+{
+	max_num_moves = num_moves;
+	num_max_lines = 0; // a longer mate: its lines are counted again
+}
+
+bool Solver::to_log_max_line()
+{
+	if (max_lines_per_mate >= 0 && num_max_lines >= max_lines_per_mate)
+		return false;
+	num_max_lines++;
+	return true;
 }
 
 void Solver::save_data(pcMove move, bool to_save)

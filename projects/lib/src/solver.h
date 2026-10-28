@@ -209,6 +209,8 @@ protected:
 	pMove get_saved() const;
 	pMove find_cached_move() const;
 	void add_existing(const SolverMove& move, bool is_stop_move);
+	void set_max_num_moves(int16_t num_moves);
+	bool to_log_max_line();
 	void save_data(pcMove move, bool to_save = true);
 	void save_alt(pcMove move);
 	bool create_book(pMove tree_front, int num_opening_moves);
@@ -229,6 +231,8 @@ protected:
 	SolverState tree_state;
 	Status status;
 	int16_t max_num_moves;
+	int num_max_lines; // "MAX" lines logged for max_num_moves
+	int max_lines_per_mate;
 	std::map<uint64_t, quint64> positions;
 	std::set<uint64_t> trans;
 	std::map<uint64_t, quint64> new_positions;

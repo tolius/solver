@@ -376,6 +376,38 @@
            </item>
           </layout>
          </item>
+         <item row="11" column="0">
+          <widget class="QLabel" name="m_maxLinesPerMateLabel">
+           <property name="text">
+            <string>MAX lines per mate:</string>
+           </property>
+           <property name="buddy">
+            <cstring>m_maxLinesPerMateSpin</cstring>
+           </property>
+          </widget>
+         </item>
+         <item row="11" column="1">
+          <widget class="QSpinBox" name="m_maxLinesPerMateSpin">
+           <property name="toolTip">
+            <string>How many &quot;MAX #N&quot; lines are logged for the same mate. A longer mate starts a new count. All: no limit.</string>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+           </property>
+           <property name="specialValueText">
+            <string>All</string>
+           </property>
+           <property name="minimum">
+            <number>-1</number>
+           </property>
+           <property name="maximum">
+            <number>99</number>
+           </property>
+           <property name="value">
+            <number>10</number>
+           </property>
+          </widget>
+         </item>
          <item row="0" column="0">
           <widget class="QCheckBox" name="m_showBoard">
            <property name="text">
@@ -415,6 +447,39 @@
         </spacer>
        </item>
        <item>
+        <widget class="QCheckBox" name="m_showWatkinsForOpponent">
+         <property name="toolTip">
+          <string>This may slow down navigating through the moves.</string>
+         </property>
+         <property name="text">
+          <string>Show the number of Watkins nodes for the losing side's moves, if available</string>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="m_clearLogWhenAutoStarted">
+         <property name="text">
+          <string>Clear the log when auto mode is started</string>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="m_logTranspositions">
+         <property name="text">
+          <string>Log transpositions</string>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
         <spacer name="verticalSpacer_6">
          <property name="orientation">
           <enum>Qt::Vertical</enum>
@@ -425,7 +490,7 @@
          <property name="sizeHint" stdset="0">
           <size>
            <width>20</width>
-           <height>200</height>
+           <height>100</height>
           </size>
          </property>
         </spacer>
@@ -891,39 +956,6 @@
          </property>
          <property name="text">
           <string>Re-search a position after its subtree if the mate is longer than expected</string>
-         </property>
-         <property name="checked">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QCheckBox" name="m_showWatkinsForOpponent">
-         <property name="toolTip">
-          <string>This may slow down navigating through the moves.</string>
-         </property>
-         <property name="text">
-          <string>Show the number of Watkins nodes for the losing side's moves, if available</string>
-         </property>
-         <property name="checked">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QCheckBox" name="m_clearLogWhenAutoStarted">
-         <property name="text">
-          <string>Clear the log when auto mode is started</string>
-         </property>
-         <property name="checked">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QCheckBox" name="m_logTranspositions">
-         <property name="text">
-          <string>Log transpositions</string>
          </property>
          <property name="checked">
           <bool>true</bool>
