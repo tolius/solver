@@ -291,9 +291,12 @@ Move WesternBoard::moveFromLanString(const QString& str)
 	int source = move.sourceSquare();
 	int target = move.targetSquare();
 
-	if (source == m_kingSquare[side] && qAbs(source - target) != 1)
+	// In variants where the king can be captured (e.g. antichess),
+	// the king square can be outdated, so make sure that a king moves
+	if (source == m_kingSquare[side]
+	&&  pieceAt(source).type() == King
+	&&  qAbs(source - target) != 1)
 	{
-		assert(!move.promotion());
 		const int* rookSq = m_castlingRights.rookSquare[side];
 		if (target == m_castleTarget[side][QueenSide])
 			target = rookSq[QueenSide];
@@ -898,7 +901,7 @@ void WesternBoard::vMakeMove(const Move& move, BoardTransition* transition)
 	Q_ASSERT(target != 0);
 
 	MoveData md = { capture, epSq, epTgt, m_castlingRights,
-			NoCastlingSide, m_reversibleMoveCount };
+			NoCastlingSide, m_reversibleMoveCount, m_kingSquare[side] };
 
 	if (source == 0)
 	{
@@ -990,13 +993,9 @@ void WesternBoard::vMakeMove(const Move& move, BoardTransition* transition)
 		}
 	}
 
-	auto capturedPiece = captureType(move);
-	if (capturedPiece != Piece::NoPiece)
+	if (captureType(move) != Piece::NoPiece)
 	{
 		removeCastlingRights(target);
-		if (capturedPiece == King && m_kingSquare[side.opposite()] == target)
-			m_kingSquare[side.opposite()] = 0; // King can be captured in Antichess
-
 		isReversible = false;
 	}
 
@@ -1038,11 +1037,11 @@ void WesternBoard::vUndoMove(const Move& move)
 	setEnpassantSquare(md.enpassantSquare, md.enpassantTarget);
 	m_reversibleMoveCount = md.reversibleMoveCount;
 	m_castlingRights = md.castlingRights;
+	m_kingSquare[side] = md.kingSquare;
 
 	CastlingSide cside = md.castlingSide;
 	if (cside != NoCastlingSide)
 	{
-		m_kingSquare[side] = source;
 		// Move the rook back after castling
 		int tmp = m_castleTarget[side][cside];
 		setSquare(tmp, Piece::NoPiece);
@@ -1053,10 +1052,6 @@ void WesternBoard::vUndoMove(const Move& move)
 		setSquare(source, Piece(side, King));
 		m_history.pop_back();
 		return;
-	}
-	else if (move.promotion() == Piece::NoPiece && target == m_kingSquare[side] && pieceAt(target).type() == King)
-	{
-		m_kingSquare[side] = source;
 	}
 	else if (target == m_enpassantSquare)
 	{
@@ -1079,7 +1074,6 @@ void WesternBoard::vUndoMove(const Move& move)
 		setSquare(source, pieceAt(target));
 
 	setSquare(target, md.capture);
-	//?? set m_kingSquare[side.opposite()] if a king was captured (relevant for Antichess)? Although it could just be one of the kings...
 	m_history.pop_back();
 }
 

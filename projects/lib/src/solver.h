@@ -195,7 +195,8 @@ protected:
 	void find_solution(SolverMove& move, SolverState& info, pMove& best_move);
 	void evaluate_position(SolverMove& move, SolverState& info, pMove& best_move, pMove& solver_move, std::shared_ptr<SolutionEntry>& engine_entry);
 	pMove get_only_move(SolverMove& move, SolverState& info);
-	pMove get_engine_move(SolverMove& move, SolverState& info, bool is_super_boost);
+	pMove get_engine_move(SolverMove& move, SolverState& info, bool is_super_boost, bool to_force_search = false);
+	void research_after_subtree(SolverMove& move, const SolverMove& solved_move, SolverState& info, const char* reason);
 	pMove get_proven_move(const SolverMove& move) const;
 	void prove(const SolutionEntry& move);
 	void save_proof(const QStringList& lines, int mate, uint8_t engine_version);
@@ -231,6 +232,7 @@ protected:
 	std::map<uint64_t, quint64> positions;
 	std::set<uint64_t> trans;
 	std::map<uint64_t, quint64> new_positions;
+	std::map<uint64_t, qint16> researched_positions; // research_after_subtree(): the expected score
 	std::shared_ptr<SolverSession> solver_session;
 	SolverEvalResult eval_result;
 	std::shared_ptr<SolutionEntry> engine_result; // of the last engine search
@@ -253,6 +255,7 @@ private:
 	bool to_allow_override_when_copying;
 	bool only_upper_level;
 	bool is_final_assembly;
+	bool to_research_after_subtree;
 	qint16 limit_win;
 	int min_winning_sequence;
 	bool check_depth_limit;

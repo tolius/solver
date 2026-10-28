@@ -475,8 +475,12 @@ void Evaluation::clearEvals()
 	int mate_accuracy = std::clamp(QSettings().value("solutions/mate_accuracy", DEFAULT_MATE_ACCURACY).toInt(), 0, MAX_MATE_ACCURACY);
 	no_progress_time = NO_PROGRESS_TIME + NO_PROGRESS_TIME_PER_ACCURACY * mate_accuracy;
 	max_depth_coef = 1.0f + MAX_DEPTH_COEF_PER_ACCURACY * mate_accuracy;
-	extra_engine_time = std::clamp(QSettings().value("solutions/extra_engine_time", DEFAULT_EXTRA_ENGINE_TIME).toInt(),
-	                               DEFAULT_EXTRA_ENGINE_TIME, DEFAULT_EXTRA_ENGINE_TIME * MAX_EXTRA_ENGINE_TIME_PERCENT / 100);
+	constexpr static int MAX_EXTRA_ENGINE_TIME = DEFAULT_EXTRA_ENGINE_TIME * MAX_EXTRA_ENGINE_TIME_PERCENT / 100;
+	int saved_extra_engine_time = QSettings().value("solutions/extra_engine_time", DEFAULT_EXTRA_ENGINE_TIME).toInt();
+	is_infinite_restore = (saved_extra_engine_time == INFINITE_EXTRA_ENGINE_TIME);
+	extra_engine_time = is_infinite_restore ? MAX_EXTRA_ENGINE_TIME
+	                                        : std::clamp(saved_extra_engine_time, DEFAULT_EXTRA_ENGINE_TIME, MAX_EXTRA_ENGINE_TIME);
+	is_searching_until_found = false;
 	best_score = MoveEvaluation::NULL_SCORE;
 	abs_score = MoveEvaluation::NULL_SCORE;
 	is_score_ok = true;
@@ -1173,7 +1177,16 @@ void Evaluation::startEngine()
 	quint64 num_nodes = 0;
 	if (solver && session.is_auto) {
 		const auto& s = solver->settings();
-		num_nodes = std::max(s.max_search_time / 2, s.std_engine_time + extra_engine_time) * nodesPerS();
+		// Infinity: practically no node limit if a mate is expected (the search may have to restore it).
+		// Not "go infinite": then the engine would wait for "stop" at its maximum depth instead of
+		// sending "bestmove".
+		constexpr static quint64 UNLIMITED_NODES = 1'000'000'000'000'000'000ULL;
+		bool is_mate_expected = (s.dont_lose_winning_sequence && move_score != MoveEvaluation::NULL_SCORE
+		                         && abs(move_score) > WIN_THRESHOLD);
+		if (is_infinite_restore && is_mate_expected)
+			num_nodes = UNLIMITED_NODES;
+		else
+			num_nodes = std::max(s.max_search_time / 2, s.std_engine_time + extra_engine_time) * nodesPerS();
 	}
 	engine->go(board_.get(), num_nodes);
 	if (!to_repeat) {
@@ -1536,6 +1549,10 @@ void Evaluation::processEngineOutput(const MoveEvaluation& eval, const QString& 
 			}
 			is_score_ok = (!solver || !s->dont_lose_winning_sequence || move_score == NULL_SCORE
 							|| abs(move_score) <= WIN_THRESHOLD || abs_score > abs(move_score));
+			if (is_searching_until_found && is_score_ok) {
+				is_searching_until_found = false;
+				emit Message(tr("...Found %1 %2 at depth=%3 in %4").arg(score_to_text(abs_score)).arg(str_move).arg(depth).arg(get_move_stack(board_)));
+			}
 			depth_limit = get_max_depth(best_score, num_pieces, max_depth_coef);
 		}
 		else
@@ -1643,7 +1660,11 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 								     || abs(move_score) <= WIN_THRESHOLD || abs_score > abs(move_score));
 				QString info_target = was_score_ok ? QString("-->%1").arg(score_to_text(abs_score))
 				                                   : QString("%1-->%2").arg(score_to_text(abs_score)).arg(score_to_text(abs(move_score) + 1));
-				if (best_time - t_progress > s.std_engine_time && best_score < MATE_VALUE - 28)
+				if (is_infinite_restore)
+				{
+					reportStatusInfo("Searching until found", info_target); // no time limit: see the final stop below
+				}
+				else if (best_time - t_progress > s.std_engine_time && best_score < MATE_VALUE - 28)
 				{
 					if (progress_time < extra_engine_time) {
 						ti -= extra_engine_time;
@@ -1668,7 +1689,15 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 	int progress_value = std::max(1, std::min(max_val, std::max(depth_progress, time_progress)));
 	if (progress_value > eval_data.progress)
 		updateProgress(progress_value);
-	if (no_progress && (ti > s.std_engine_time || depth >= s.max_depth) && (session.is_auto || session.multi_pv == 1))
+	bool is_unlimited = (is_infinite_restore && !is_score_ok && session.is_auto); // until the expected mate is found
+	if (is_unlimited && !is_searching_until_found && static_cast<int>(move_time) > s.std_engine_time) {
+		is_searching_until_found = true;
+		emit Message(tr("...Searching until %1 is found (%2 now): %3")
+		                 .arg(score_to_text(abs(move_score) + 1))
+		                 .arg(score_to_text(abs_score))
+		                 .arg(get_move_stack(board_)));
+	}
+	if (no_progress && (ti > s.std_engine_time || depth >= s.max_depth) && (session.is_auto || session.multi_pv == 1) && !is_unlimited)
 	{
 		updateProgress(100);
 		if (session.is_auto)

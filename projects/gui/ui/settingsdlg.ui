@@ -833,7 +833,7 @@
          <item>
           <widget class="QSlider" name="m_slider_ExtraEngineTime">
            <property name="toolTip">
-            <string>The time the engine continues to search after the standard time while a shorter mate is expected.</string>
+            <string>The time the engine continues to search after the standard time while a shorter mate is expected. &#8734;: if the expected mate hasn't been found, the engine searches until it finds it (stop it manually if it doesn't).</string>
            </property>
            <property name="maximum">
             <number>40</number>
@@ -858,7 +858,7 @@
          <item>
           <widget class="QLabel" name="m_label_ExtraEngineTime">
            <property name="text">
-            <string>100%</string>
+            <string>&#215;1.0</string>
            </property>
           </widget>
          </item>
@@ -881,6 +881,19 @@
          </property>
          <property name="checked">
           <bool>false</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="m_researchAfterSubtree">
+         <property name="toolTip">
+          <string>If a solved move gives a longer mate than expected, the engine searches the position again. A shorter mate is saved and used in the next run. Not used in final assembly.</string>
+         </property>
+         <property name="text">
+          <string>Re-search a position after its subtree if the mate is longer than expected</string>
+         </property>
+         <property name="checked">
+          <bool>true</bool>
          </property>
         </widget>
        </item>

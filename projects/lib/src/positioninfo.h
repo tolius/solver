@@ -32,6 +32,7 @@ constexpr static int MAX_MATE_ACCURACY = 8; // Settings: Solutions: Mate accurac
 constexpr static int DEFAULT_MATE_ACCURACY = 4; // speed 50%, accuracy 50%
 constexpr static int DEFAULT_EXTRA_ENGINE_TIME = 150; // [s], Settings: Solutions: Extra engine time (100%)
 constexpr static int MAX_EXTRA_ENGINE_TIME_PERCENT = 900;
+constexpr static int INFINITE_EXTRA_ENGINE_TIME = -1; // saved: search until the expected mate is found
 
 constexpr static uint8_t LATEST_ENGINE_VERSION = 7; // +1 for NNUE, starting from 5
 

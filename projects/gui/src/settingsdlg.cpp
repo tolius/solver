@@ -230,6 +230,12 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		}
 	);
 
+	connect(ui->m_researchAfterSubtree, &QCheckBox::toggled, this,
+		[=](bool checked) {
+			QSettings().setValue("solutions/research_after_subtree", checked);
+		}
+	);
+
 	connect(ui->m_clearLogWhenAutoStarted, &QCheckBox::toggled, this, 
 		[=](bool checked) {
 			QSettings().setValue("solutions/clear_log_when_Auto_started", checked);
@@ -311,25 +317,32 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		}
 	);
 
-	// Shown in % of the default (100%, 120%, ...), saved in seconds
+	// Shown as a multiple of the default (x1.0, x1.2, ..., x9.0) and infinity at the last position,
+	// saved in seconds (infinity: INFINITE_EXTRA_ENGINE_TIME)
 	constexpr static int EXTRA_TIME_STEP_PERCENT = 20;
 	constexpr static int extra_time_step = DEFAULT_EXTRA_ENGINE_TIME * EXTRA_TIME_STEP_PERCENT / 100; // [s]
-	auto extra_engine_time = [](int value) { return DEFAULT_EXTRA_ENGINE_TIME + extra_time_step * value; };
-	auto update_extra_engine_time_label = [this](int value)
-	{
-		ui->m_label_ExtraEngineTime->setText(tr("%1%").arg(100 + EXTRA_TIME_STEP_PERCENT * value));
+	constexpr static int infinite_pos = (MAX_EXTRA_ENGINE_TIME_PERCENT - 100) / EXTRA_TIME_STEP_PERCENT + 1;
+	auto extra_engine_time = [](int value) {
+		return value >= infinite_pos ? INFINITE_EXTRA_ENGINE_TIME : DEFAULT_EXTRA_ENGINE_TIME + extra_time_step * value;
 	};
-	ui->m_slider_ExtraEngineTime->setMaximum((MAX_EXTRA_ENGINE_TIME_PERCENT - 100) / EXTRA_TIME_STEP_PERCENT);
-	ui->m_label_ExtraEngineTime->setMinimumWidth(ui->m_label_ExtraEngineTime->fontMetrics().horizontalAdvance(
-		tr("%1%").arg(MAX_EXTRA_ENGINE_TIME_PERCENT)));
+	auto extra_engine_time_text = [](int value) {
+		if (value >= infinite_pos)
+			return QString(QChar(0x221E)); // infinity
+		return QString("%1%2").arg(QChar(0x00D7)).arg((100 + EXTRA_TIME_STEP_PERCENT * value) / 100.0, 0, 'f', 1);
+	};
+	ui->m_slider_ExtraEngineTime->setMaximum(infinite_pos);
+	const auto& fm = ui->m_label_ExtraEngineTime->fontMetrics();
+	ui->m_label_ExtraEngineTime->setMinimumWidth(std::max(fm.horizontalAdvance(extra_engine_time_text(infinite_pos - 1)),
+	                                                      fm.horizontalAdvance(extra_engine_time_text(infinite_pos))));
 	int saved_time = QSettings().value("solutions/extra_engine_time", DEFAULT_EXTRA_ENGINE_TIME).toInt();
-	ui->m_slider_ExtraEngineTime->setValue((saved_time - DEFAULT_EXTRA_ENGINE_TIME + extra_time_step / 2) / extra_time_step);
-	update_extra_engine_time_label(ui->m_slider_ExtraEngineTime->value());
+	ui->m_slider_ExtraEngineTime->setValue(saved_time < 0 ? infinite_pos
+	                                                      : std::min(infinite_pos - 1, (saved_time - DEFAULT_EXTRA_ENGINE_TIME + extra_time_step / 2) / extra_time_step));
+	ui->m_label_ExtraEngineTime->setText(extra_engine_time_text(ui->m_slider_ExtraEngineTime->value()));
 	connect(ui->m_slider_ExtraEngineTime, &QSlider::valueChanged, this,
 		[=](int value)
 		{
 			QSettings().setValue("solutions/extra_engine_time", extra_engine_time(value));
-			update_extra_engine_time_label(value);
+			ui->m_label_ExtraEngineTime->setText(extra_engine_time_text(value));
 		}
 	);
 }
@@ -388,6 +401,7 @@ void SettingsDialog::readSettings()
 	s.beginGroup("solutions");
 	ui->m_lowerLevel->setChecked(s.value("auto_lower_level", false).toBool());
 	ui->m_finalAssembly->setChecked(s.value("final_assembly", false).toBool());
+	ui->m_researchAfterSubtree->setChecked(s.value("research_after_subtree", true).toBool());
 	ui->m_clearLogWhenAutoStarted->setChecked(s.value("clear_log_when_Auto_started", true).toBool());
 	ui->m_logTranspositions->setChecked(s.value("log_transpositions", true).toBool());
 	ui->m_showDebugInfo->setChecked(s.value("show_debug_info", false).toBool());

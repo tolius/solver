@@ -169,6 +169,8 @@ void Solver::set_mode(SolverMode mode)
 	is_final_assembly = QSettings().value("solutions/final_assembly", false).toBool();
 	s.dont_lose_winning_sequence = !to_copy_solution && !is_final_assembly;
 	s.to_reensure_winning_sequence = !to_copy_solution && !is_final_assembly;
+	to_research_after_subtree = !to_copy_solution && !is_final_assembly
+		&& QSettings().value("solutions/research_after_subtree", true).toBool();
 	max_num_iterations = to_copy_solution ? 10'000'000 : 100'000'000;
 	to_save_null_in_extended_solution = to_copy_solution;
 	to_save_endgames = false; // !only_upper_level // to_copy_solution
@@ -272,6 +274,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	positions.clear();
 	trans.clear();
 	new_positions.clear();
+	researched_positions.clear();
 	max_num_moves = 0;
 	num_processed = 0;
 	num_moves_from_solver = 0;
@@ -791,6 +794,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 					                .arg(get_move_stack(board)),
 						MessageType::info);
 					//assert(move->score() <= m->score());  // error no greater than 1
+					research_after_subtree(*move, *m, info, "after the subtree");
 				}
 				if (m->score() != FAKE_DRAW_SCORE)
 					move->set_score(m->score() - 1);
@@ -857,14 +861,35 @@ void Solver::analyse_position(SolverMove& move, SolverState& info)
 			// It's already analysed => don't search for transpositions.
 			trans.insert(board->key());
 			//update_max_move(best_move.score());  --> doesn't work because best_move was saved with the engine score, not the final score
-			// Check repetition
-			move.set_score(best_move->score() - 1);
 			// A proof found a shorter mate after the position had been solved: the line is longer
 			// than the proofs above expect (a re-run of the lower level uses the proof).
 			if (!only_upper_level && !to_copy_solution) {
 				auto proven = sol->bookEntry(board, FileType_positions_engine);
 				move.is_suboptimal = proven && proven->score() > best_move->score();
 			}
+			// The position was solved earlier in this run, where a longer mate was enough. It isn't
+			// searched again, so the line is longer than the move above expects.
+			bool is_worst_trans = (move.score() != UNKNOWN_SCORE
+			                       && move.score() > ABOVE_EG
+			                       && move.score() > best_move->score() - 1
+			                       && !info.is_alt()
+			                       && move.score() != FORCED_MOVE);
+			if (is_worst_trans && move.is_suboptimal) {
+				num_suboptimal_warnings++;
+			}
+			else if (is_worst_trans) {
+				QString num_worse = (best_move->score() > ABOVE_EG) ? QString::number(move.score() - (best_move->score() - 1)) : "!!";
+				emit_message(QString("...Worst trans %1 %2-->%3! %4 in %5")
+				                 .arg(num_worse)
+				                 .arg(move.scoreText())
+				                 .arg(SolutionEntry::score2Text(best_move->score() - 1))
+				                 .arg(best_move->san(board))
+				                 .arg(get_move_stack(board)),
+				             MessageType::std);
+				research_after_subtree(move, *best_move, info, "at the transposition"); // expects move.score()
+			}
+			// Check repetition
+			move.set_score(best_move->score() - 1);
 			if (board->isRepetition(best_move->move(board))) {
 				auto msg = QString("!!! Repetition %1: %2").arg(best_move->san(board)).arg(get_move_stack(board));
 				throw runtime_error(msg.toStdString());
@@ -1204,7 +1229,7 @@ Solver::pMove Solver::get_only_move(SolverMove& move, SolverState& info)
 	return only_move;
 }
 
-Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool is_super_boost)
+Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool is_super_boost, bool to_force_search)
 {
 	assert(!to_copy_solution || to_allow_override_when_copying);
 	constexpr static qint16 REAL_MATE = MATE_VALUE - 90;
@@ -1216,18 +1241,22 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 
 	float max_search_time = 0.50f * s.max_search_time;
 	quint32 old_best_move_depth = best_move ? best_move->depth() : 0;
-	bool is_score_ok = !s.to_reensure_winning_sequence 
+	// An entry of the upper level at the lower level (no entry of the lower level yet): the upper level
+	// is solved with other limits, so its time and depth don't exempt it from re-ensuring. The result is
+	// saved at the lower level, so it's re-ensured only once.
+	bool is_upper_entry = best_move && !only_upper_level && old_best_move_depth != MANUAL_VALUE
+		&& new_positions.find(board->key()) == new_positions.end()
+		&& !sol->bookEntry(board, FileType_positions_lower);
+	bool is_score_ok = !s.to_reensure_winning_sequence
 		|| move.isNull()
 		|| move.score() == UNKNOWN_SCORE
 		|| !best_move
 	    || abs(move.score()) <= REAL_MATE
-		|| abs(best_move->score()) > abs(move.score()) 
-		|| best_move->time() > max_search_time
-	    || old_best_move_depth >= s.max_depth
-	    || best_move->time() == 0; // best_move.time() == 0 if the other moves are obviously losing, so skipped
-								   //!! TODO: it should use the prev. score in this case, save it as move+1, not only return it?
-	bool re_ensure = (!is_score_ok && best_move);
-	if (re_ensure)
+		|| abs(best_move->score()) > abs(move.score())
+		|| (!is_upper_entry && best_move->time() > max_search_time)
+	    || (!is_upper_entry && old_best_move_depth >= s.max_depth);
+	bool re_ensure = (!is_score_ok && best_move) || (to_force_search && best_move);
+	if (re_ensure && !to_force_search)
 		emit_message(QString("...Re-ensure winning %1: %2->%3, %4 < %5: %6")
 		                 .arg(best_move->san(board))
 		                 .arg(move.scoreText())
@@ -1240,7 +1269,7 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 		bool is_last_move = is_stop_move(*best_move, info);
 		is_score_ok = !is_last_move;
 	}
-	if (best_move && is_score_ok) {
+	if (best_move && is_score_ok && !to_force_search) {
 		assert(best_move->score() != ESOLUTION_VALUE || best_move->depth() != ESOLUTION_VALUE); // a esolution move might have been saved in a previous version of the app => skip it
 		return best_move;
 	}
@@ -1350,6 +1379,7 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 		|| depth >= old_best_move_depth
 		|| is_more_time
 		|| is_restore_failed
+		|| is_upper_entry // the lower level gets its own entry (see above)
 		|| eval_result.is_only_move
 		|| old_best_move_depth == ESOLUTION_VALUE
 		|| is_score_better
@@ -1378,10 +1408,64 @@ Solver::pMove Solver::get_proven_move(const SolverMove& move) const
 	auto alt_move = get_alt_move();
 	if (alt_move && alt_move->is_overridden())
 		return nullptr;
+	// A saved move with a shorter mate (e.g. saved manually or found by a search of this position):
+	// the engine path takes it without a search (it meets the expected mate as the proof does)
+	auto saved_move = get_saved();
+	if (saved_move && saved_move->score() > entry->score())
+		return nullptr;
 	auto proven_move = entry->move(board);
 	if (proven_move.isNull() || !board->isLegalMove(proven_move) || board->isRepetition(proven_move))
 		return nullptr;
 	return make_shared<SolverMove>(entry);
+}
+
+void Solver::research_after_subtree(SolverMove& move, const SolverMove& solved_move, SolverState& info, const char* reason)
+{
+	// The solved move gives a longer mate than expected. The engine searches the position again:
+	// now its hash has the lines of the subtree, so it may find a shorter mate it missed before.
+	// A shorter mate is saved for the next run (this run keeps the solved subtree).
+	if (!to_research_after_subtree || info.is_alt() || solved_move.is_overridden())
+		return;
+	// Once per position and run, unless a shorter mate is expected now (transpositions)
+	auto it_researched = researched_positions.find(board->key());
+	if (it_researched != researched_positions.end() && it_researched->second >= move.score())
+		return;
+	if (board->legalMoves().size() <= 1)
+		return;
+	size_t num_pieces = board->numPieces();
+	if (num_pieces <= variant::TB_PIECES)
+		return;
+	if (num_pieces == variant::TB_PIECES + 1) {
+		auto [position, state] = boardToPosition(board);
+		if (is_endgame_available(position))
+			return;
+	}
+	auto alt_move = get_alt_move();
+	if (alt_move && alt_move->is_overridden())
+		return;
+
+	auto saved_move = get_saved();
+	qint16 score_to_beat = solved_move.score();
+	if (saved_move && saved_move->score() > score_to_beat)
+		score_to_beat = saved_move->score();
+	researched_positions[board->key()] = move.score();
+	emit_message(QString("...Re-search %1 %2 %3: %4")
+	                 .arg(reason)
+	                 .arg(solved_move.san(board))
+	                 .arg(SolutionEntry::score2Text(solved_move.score()))
+	                 .arg(get_move_stack(board)),
+	             MessageType::std);
+	engine_result.reset();
+	get_engine_move(move, info, false, true); // saves a better move
+	auto result = engine_result;
+	engine_result.reset();
+	if (result && result->score() > score_to_beat) {
+		emit_message(QString("...Re-search found %1 %2 (used in the next run): %3")
+		                 .arg(result->san(board))
+		                 .arg(result->getScore(false))
+		                 .arg(get_move_stack(board)),
+		             MessageType::std);
+	}
 }
 
 void Solver::prove(const SolutionEntry& move)

@@ -752,11 +752,14 @@ QString Solution::positionInfo(std::shared_ptr<Chess::Board> board)
 		           .arg(alt_entry->is_overridden() ? "Overridden" : "Alt");
 	}
 	if (proof_entry) {
-		info = QString("%1%2P:&nbsp;<b>%3 %4</b>")
+		bool is_ignored = alt_entry && alt_entry->is_overridden();
+		info = QString("%1%2P:&nbsp;%3%4 %5%6")
 		           .arg(info)
 		           .arg(info.isEmpty() ? "" : " ")
+		           .arg(is_ignored ? "" : "<b>")
 		           .arg(proof_entry->san(board))
-		           .arg(proof_entry->getScore(false));
+		           .arg(proof_entry->getScore(false))
+		           .arg(is_ignored ? "" : "</b>");
 	}
 	if (!esol_entries.empty()) {
 		auto& esol_entry = esol_entries.front();
