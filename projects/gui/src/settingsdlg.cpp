@@ -167,7 +167,8 @@ SettingsDialog::SettingsDialog(QWidget* parent)
 		        emit logUpdateFrequencyChanged(value_to_frequency(val));
 	        });
 
-	ui->m_maxLinesPerMateSpin->setValue(s.value("max_lines_per_mate", 10).toInt());
+	ui->m_maxLinesPerMateSpin->setMaxValueText(tr("All")); // ALL_MAX_LINES_PER_MATE
+	ui->m_maxLinesPerMateSpin->setValue(s.value("max_lines_per_mate", DEFAULT_MAX_LINES_PER_MATE).toInt());
 	connect(ui->m_maxLinesPerMateSpin, qOverload<int>(&QSpinBox::valueChanged), this,
 		[=](int val)
 		{

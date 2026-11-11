@@ -387,21 +387,18 @@
           </widget>
          </item>
          <item row="11" column="1">
-          <widget class="QSpinBox" name="m_maxLinesPerMateSpin">
+          <widget class="MaxTextSpinBox" name="m_maxLinesPerMateSpin">
            <property name="toolTip">
-            <string>How many &quot;MAX #N&quot; lines are logged for the same mate. A longer mate starts a new count. All: no limit.</string>
+            <string>How many &quot;MAX #N&quot; lines are logged for the same mate. A longer mate starts a new count. All (100): no limit.</string>
            </property>
            <property name="alignment">
             <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
            </property>
-           <property name="specialValueText">
-            <string>All</string>
-           </property>
            <property name="minimum">
-            <number>-1</number>
+            <number>0</number>
            </property>
            <property name="maximum">
-            <number>99</number>
+            <number>100</number>
            </property>
            <property name="value">
             <number>10</number>
@@ -1023,6 +1020,13 @@
   <tabstop>m_showMoveArrowsCheck</tabstop>
   <tabstop>m_moveAnimationSpin</tabstop>
  </tabstops>
+ <customwidgets>
+  <customwidget>
+   <class>MaxTextSpinBox</class>
+   <extends>QSpinBox</extends>
+   <header>maxtextspinbox.h</header>
+  </customwidget>
+ </customwidgets>
  <resources/>
  <connections/>
 </ui>

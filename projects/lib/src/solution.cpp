@@ -521,6 +521,11 @@ std::list<MoveEntry> Solution::positionEntries(Chess::Board* board, bool use_eso
 	auto entry = bookEntry(board, FileType_positions_upper);
 	if (!entry)
 		entry = bookEntry(board, FileType_positions_lower);
+	bool is_proof = false;
+	if (!entry) {
+		entry = bookEntry(board, FileType_positions_engine);
+		is_proof = (bool)entry;
+	}
 	auto alt_entry = bookEntry(board, FileType_alts_upper);
 	if (!alt_entry)
 		alt_entry = bookEntry(board, FileType_alts_lower);
@@ -546,7 +551,10 @@ std::list<MoveEntry> Solution::positionEntries(Chess::Board* board, bool use_eso
 			sol_entry = nullptr;
 		}
 		QString engine_info;
-		if (!entry->is_overridden() && entry->depth() != MANUAL_VALUE) {
+		if (is_proof) {
+			engine_info = "proof"; // its depth and time aren't of a search
+		}
+		else if (!entry->is_overridden() && entry->depth() != MANUAL_VALUE) {
 			engine_info = QString("d=%1").arg(entry->depth());
 			if (!is_alt) {
 				quint32 v = entry->version();

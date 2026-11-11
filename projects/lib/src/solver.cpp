@@ -95,7 +95,7 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	to_save_only_moves = false;
 	s.show_gui = true; //only_upper_level
 	to_print_all_max = true; // = to_copy_solution;
-	max_lines_per_mate = -1; // read in start()
+	max_lines_per_mate = ALL_MAX_LINES_PER_MATE; // read in start()
 	num_max_lines = 0;
 
 	
@@ -279,7 +279,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	researched_positions.clear();
 	max_num_moves = 0;
 	num_max_lines = 0;
-	max_lines_per_mate = QSettings().value("solver/max_lines_per_mate", 10).toInt(); // -1: all
+	max_lines_per_mate = QSettings().value("solver/max_lines_per_mate", DEFAULT_MAX_LINES_PER_MATE).toInt();
 	num_processed = 0;
 	num_moves_from_solver = 0;
 	num_evaluated_endgames = 0;
@@ -517,9 +517,18 @@ bool Solver::save(pBoard pos, Chess::Move move, std::shared_ptr<SolutionEntry> d
 {
 	if (!pos)
 		return false;
+	// A move saved at the lower level: the upper level's entry gets the shorter mate too
+	auto update_upper_level = [&]() {
+		if (only_upper_level || is_multi_pos || !data || move.isNull() || pos->sideToMove() != our_color)
+			return;
+		auto upper_entry = sol->bookEntry(pos, FileType_positions_upper);
+		if (upper_entry && data->score() > WIN_THRESHOLD && data->score() > upper_entry->score())
+			sol->addToBook(pos, *data, FileType_positions_upper);
+	};
 	bool is_waiting = (status == Status::waitingEval) && (pos->key() == board->key());
 	if (is_waiting && !is_multi_pos)
 	{
+		update_upper_level();
 		process(pos, move, data, is_only_move);
 		return true;
 	}
@@ -529,6 +538,7 @@ bool Solver::save(pBoard pos, Chess::Move move, std::shared_ptr<SolutionEntry> d
 		|| move.isNull()
 		|| !isCurrentBranch(pos))
 		return false;
+	update_upper_level();
 
 	auto type = is_multi_pos ? (only_upper_level ? FileType_multi_upper : FileType_multi_lower)
 	                         : (only_upper_level ? FileType_positions_upper : FileType_positions_lower);
@@ -557,8 +567,11 @@ void Solver::saveOverride(Chess::Board* pos, std::shared_ptr<SolutionEntry> data
 	if (move.isNull() || pos->sideToMove() == our_color)
 		return;
 
+	auto type = only_upper_level ? FileType_alts_upper : FileType_alts_lower;
+	auto other_type = only_upper_level ? FileType_alts_lower : FileType_alts_upper;
 	pos->undoMove();
 	auto pgMove = OpeningBook::moveToBits(pos->genericMove(move));
+	auto other_entry = sol->bookEntry(pos, other_type);
 	pos->makeMove(move);
 	if (data) {
 		data->pgMove = pgMove;
@@ -575,8 +588,10 @@ void Solver::saveOverride(Chess::Board* pos, std::shared_ptr<SolutionEntry> data
 	if (is_waiting)
 		eval_result = { data, move, false };
 
-	auto type = only_upper_level ? FileType_alts_upper : FileType_alts_lower;
 	sol->addToBook(prev_key, *data, type);
+	// The newest override is used at both levels: each level reads its own alt file first
+	if (other_entry && other_entry->is_overridden())
+		sol->addToBook(prev_key, *data, other_type);
 }
 
 void Solver::process(pBoard pos, Chess::Move move, std::shared_ptr<SolutionEntry> data, bool is_only_move)
@@ -721,19 +736,19 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 			signal_key = 0;
 		}
 		//assert(move->score() <= worst_score);
-		bool is_worst_win = (move->score() != UNKNOWN_SCORE && move->score() > ABOVE_EG && move->score() > worst_score
+		bool is_worse_win = (move->score() != UNKNOWN_SCORE && move->score() > ABOVE_EG && move->score() > worst_score
 		                     && !info.is_alt() && move->score() != FORCED_MOVE);
-		if (is_worst_win && is_worst_suboptimal) {
+		if (is_worse_win && is_worst_suboptimal) {
 			num_suboptimal_warnings++;
 		}
-		else if (is_worst_win) {
+		else if (is_worse_win) {
 			QString move_stack = get_move_stack(board);
-			emit_message(QString("...WORST WIN %1! %2-->%3: Moves in %4")
+			emit_message(QString("...WORSE WIN %1! %2-->%3: Moves in %4")
 			                .arg(move->score() - worst_score)
 			                .arg(move->scoreText())
 			                .arg(SolutionEntry::score2Text(worst_score))
 			                .arg(move_stack),
-				MessageType::info);
+				MessageType::std);
 			//assert(move.score() <= worst_score + 1);  // error no greater than 1
 		}
 		move->set_score(worst_score);
@@ -837,7 +852,7 @@ void Solver::update_existing(pMove& m)
 		bytes = m_existing->toBytes();
 	}
 	//else if (m->score() < m_existing->score()) {
-	//	emit_message(QString("...Worst score after %1: %2-->%3: %4")
+	//	emit_message(QString("...Worse score after %1: %2-->%3: %4")
 	//					.arg(m->san(board))
 	//					.arg(m_existing->scoreText())
 	//					.arg(m->scoreText())
@@ -883,7 +898,7 @@ void Solver::analyse_position(SolverMove& move, SolverState& info)
 			}
 			else if (is_worst_trans) {
 				QString num_worse = (best_move->score() > ABOVE_EG) ? QString::number(move.score() - (best_move->score() - 1)) : "!!";
-				emit_message(QString("...Worst trans %1 %2-->%3! %4 in %5")
+				emit_message(QString("...Worse transp %1 %2-->%3! %4 in %5")
 				                 .arg(num_worse)
 				                 .arg(move.scoreText())
 				                 .arg(SolutionEntry::score2Text(best_move->score() - 1))
@@ -1065,7 +1080,7 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 	{
 		auto move_stack = get_move_stack(board);
 		QString num_not_best = (best_move->score() > ABOVE_EG) ? QString::number(move.score() - (best_move->score() - 1)) : "!!";
-		emit_message(QString("...WORST EVAL %1! %2-->%3: %4 in %5")
+		emit_message(QString("...WORSE EVAL %1! %2-->%3: %4 in %5")
 		                .arg(num_not_best)
 		                .arg(move.scoreText())
 		                .arg(SolutionEntry::score2Text(best_move->score() - 1))
@@ -1776,7 +1791,7 @@ void Solver::set_max_num_moves(int16_t num_moves)
 
 bool Solver::to_log_max_line()
 {
-	if (max_lines_per_mate >= 0 && num_max_lines >= max_lines_per_mate)
+	if (max_lines_per_mate < ALL_MAX_LINES_PER_MATE && num_max_lines >= max_lines_per_mate)
 		return false;
 	num_max_lines++;
 	return true;
@@ -2025,7 +2040,7 @@ void Solver::correct_score(qint16& score, qint16 sub_score, bool is_their_turn, 
 		new_score = is_their_turn ? (sub_score - 1) : sub_score;
 		//assert(m->score <= new_score);
 		if (m->score() > new_score) {
-			emit_message(QString("...Wrong trans score %1: %2 > %3! in %4")
+			emit_message(QString("...Wrong transp score %1: %2 > %3! in %4")
 				                .arg(m->score() - new_score)
 				                .arg(m->scoreText())
 				                .arg(SolutionEntry::score2Text(new_score))
