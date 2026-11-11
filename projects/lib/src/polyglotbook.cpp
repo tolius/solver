@@ -18,6 +18,7 @@
 
 #include "polyglotbook.h"
 #include <QDataStream>
+#include <QtEndian>
 
 
 PolyglotBook::PolyglotBook(AccessMode mode)
@@ -43,14 +44,23 @@ OpeningBook::Entry PolyglotBook::readEntry(QDataStream& in, quint64* key) const
 	return { pgMove, weight, learn };
 }
 
-void PolyglotBook::writeEntry(const Map::const_iterator& it,
+OpeningBook::Entry PolyglotBook::entryFromBytes(const char* data, quint64* key) const
+{
+	// Big-endian, as in readEntry()
+	*key = qFromBigEndian<quint64>(data);
+	quint16 pgMove = qFromBigEndian<quint16>(data + 8);
+	quint16 weight = qFromBigEndian<quint16>(data + 10);
+	quint32 learn = qFromBigEndian<quint32>(data + 12);
+
+	return { pgMove, weight, learn };
+}
+
+void PolyglotBook::writeEntry(quint64 key, const Entry& entry,
 			      QDataStream& out) const
 {
-	quint64 key = it.key();
-	auto& val = it.value();
-	quint16 pgMove = val.pgMove;
-	quint16 weight = val.weight;
-	quint32 learn = val.learn;
+	quint16 pgMove = entry.pgMove;
+	quint16 weight = entry.weight;
+	quint32 learn = entry.learn;
 	
 	// Store the data. Again, big-endian is used by default.
 	out << key << pgMove << weight << learn;

@@ -813,7 +813,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 					                .arg(get_move_stack(board)),
 						MessageType::info);
 					//assert(move->score() <= m->score());  // error no greater than 1
-					research_after_subtree(*move, *m, info, "after the subtree");
+					research_after_subtree(*move, *m, info, "subtree");
 				}
 				if (m->score() != FAKE_DRAW_SCORE)
 					move->set_score(m->score() - 1);
@@ -905,7 +905,7 @@ void Solver::analyse_position(SolverMove& move, SolverState& info)
 				                 .arg(best_move->san(board))
 				                 .arg(get_move_stack(board)),
 				             MessageType::std);
-				research_after_subtree(move, *best_move, info, "at the transposition"); // expects move.score()
+				research_after_subtree(move, *best_move, info, "transp"); // expects move.score()
 			}
 			// Check repetition
 			move.set_score(best_move->score() - 1);
@@ -1871,10 +1871,7 @@ bool Solver::create_book(pMove tree_front, int num_opening_moves)
 	QFileInfo fi(path_book);
 	if (fi.exists())
 	{
-		if (sol->book_main) {
-			sol->book_main.reset();
-			sol->ram_budget += fi.size();
-		}
+		sol->releaseBook(sol->book_main);
 		bool is_removed = QFile::remove(path_book);
 		if (!is_removed) {
 			emit Message(QString("Failed to delete the existing book:\n\n%1").arg(path_book), MessageType::error);

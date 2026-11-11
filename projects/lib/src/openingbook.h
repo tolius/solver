@@ -22,7 +22,9 @@
 #include "board/genericmove.h"
 
 #include <QtGlobal>
-#include <QMultiMap>
+#include <QList>
+#include <QString>
+#include <vector>
 
 
 class QString;
@@ -34,7 +36,7 @@ class PgnStream;
 /*!
  * \brief A collection of opening moves for chess.
  *
- * OpeningBook is a container (binary tree) class for opening moves that
+ * OpeningBook is a container (sorted array) class for opening moves that
  * can be played by the GUI. When the game goes "out of book", control
  * of the game is transferred to the players.
  *
@@ -121,6 +123,14 @@ class LIB_EXPORT OpeningBook
 		QList<Entry> entries(quint64 key) const;
 
 		/*!
+		 * Returns the access mode. A Ram book that couldn't get
+		 * enough memory switches to Disk in read().
+		 */
+		AccessMode mode() const;
+		/*! Returns the number of bytes the entries take in memory. */
+		qint64 memorySize() const;
+
+		/*!
 		 * Reads a book from \a filename.
 		 * Returns true if successful; otherwise returns false.
 		 */
@@ -137,15 +147,22 @@ class LIB_EXPORT OpeningBook
 		friend LIB_EXPORT QDataStream& operator>>(QDataStream& in, OpeningBook* book);
 		friend LIB_EXPORT QDataStream& operator<<(QDataStream& out, const OpeningBook* book);
 
-		/*! The type of binary tree. */
-		typedef QMultiMap<quint64, Entry> Map;
+		/*!
+		 * An entry with its key. The book keeps them in an array
+		 * sorted by key (16 bytes per entry, like in the files).
+		 */
+		struct KeyEntry
+		{
+			quint64 key;
+			Entry entry;
+		};
 
 		/*! Returns the book format's internal entry size in bytes. */
 		virtual int entrySize() const = 0;
 
 		/*! Adds a new entry to the book. */
 		void addEntry(const Entry& entry, quint64 key);
-		
+
 		/*!
 		 * Reads a new book entry from \a in and returns it.
 		 *
@@ -153,17 +170,25 @@ class LIB_EXPORT OpeningBook
 		 * belongs to the entry.
 		 */
 		virtual Entry readEntry(QDataStream& in, quint64* key) const = 0;
-		
-		/*! Writes the key and entry pointed to by \a it, to \a out. */
-		virtual void writeEntry(const Map::const_iterator& it,
+
+		/*!
+		 * Reads a book entry from \a data (entrySize() bytes of
+		 * a book file) and sets \a key. The default implementation
+		 * uses readEntry().
+		 */
+		virtual Entry entryFromBytes(const char* data, quint64* key) const;
+
+		/*! Writes \a key and \a entry to \a out. */
+		virtual void writeEntry(quint64 key, const Entry& entry,
 					QDataStream& out) const = 0;
 
 	private:
 		QList<Entry> entriesFromDisk(quint64 key) const;
+		bool readToRam(const QString& filename);
 
 		AccessMode m_mode;
 		QString m_filename;
-		Map m_map;
+		std::vector<KeyEntry> m_entries;
 };
 
 /*!

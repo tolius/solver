@@ -124,6 +124,8 @@ private:
 	void saveBranchSettings(QSettings& s, std::shared_ptr<Chess::Board> board);
 	bool mergeFiles(FileType type) const;
 	void addToBook(const EntryRow& row, FileType type) const;
+	std::shared_ptr<SolutionBook> openBook(const QString& book_path);
+	void releaseBook(std::shared_ptr<SolutionBook>& book);
 
 private:
 	Line opening;

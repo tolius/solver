@@ -130,21 +130,28 @@ void Solution::loadBook(bool ignore_lower_level)
 	if (path_book.isEmpty())
 		return;
 
-	QFileInfo fi(path_book);
-	if (fi.size() <= ram_budget) {
-		book_main = make_shared<SolutionBook>(OpeningBook::Ram);
-		ram_budget -= fi.size();
-	}
-	else {
-		book_main = make_shared<SolutionBook>(OpeningBook::Disk);
-	}
-	bool is_ok = book_main->read(path_book);
-	if (!is_ok)
-	{
-		book_main.reset();
-		ram_budget += fi.size();
+	releaseBook(book_main);
+	book_main = openBook(path_book);
+}
+
+std::shared_ptr<SolutionBook> Solution::openBook(const QString& book_path)
+{
+	// The whole file goes to RAM if it fits the remaining budget; the budget is charged with what the book holds
+	QFileInfo fi(book_path);
+	auto mode = (fi.size() <= ram_budget) ? OpeningBook::Ram : OpeningBook::Disk;
+	auto book = make_shared<SolutionBook>(mode);
+	if (!book->read(book_path))
+		return nullptr;
+	ram_budget -= book->memorySize();
+	return book;
+}
+
+void Solution::releaseBook(std::shared_ptr<SolutionBook>& book)
+{
+	if (!book)
 		return;
-	}
+	ram_budget += book->memorySize();
+	book.reset();
 }
 
 void Solution::updateInfo()
@@ -240,6 +247,9 @@ void Solution::activate(bool send_msg)
 	updateInfo();
 
 	// Read the book
+	book_main.reset();
+	for (auto& book : books)
+		book.reset();
 	ram_budget = static_cast<quint64>(QSettings().value("solver/book_cache", 1.0).toDouble() * 1024 * 1024 * 1024);
 	loadBook();
 
@@ -247,22 +257,8 @@ void Solution::activate(bool send_msg)
 	for (FileType type : { FileType_alts_upper, FileType_alts_lower, FileType_positions_upper, FileType_positions_lower, FileType_positions_engine, FileType_solution_upper, FileType_solution_lower })
 	{
 		QString path_pos = path(type);
-		QFileInfo fi_pos(path_pos);
-		if (fi_pos.exists())
-		{
-			if (fi_pos.size() <= ram_budget) {
-				books[type] = make_shared<SolutionBook>(OpeningBook::Ram);
-				ram_budget -= fi_pos.size();
-			}
-			else {
-				books[type] = make_shared<SolutionBook>(OpeningBook::Disk);
-			}
-			bool is_ok = books[type]->read(path_pos);
-			if (!is_ok) {
-				books[type].reset();
-				ram_budget += fi_pos.size();
-			}
-		}
+		if (QFileInfo::exists(path_pos))
+			books[type] = openBook(path_pos);
 	}
 }
 

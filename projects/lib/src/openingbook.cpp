@@ -19,11 +19,29 @@
 #include "openingbook.h"
 #include <QString>
 #include <QFile>
+#include <QByteArray>
 #include <QDataStream>
 #include <QtDebug>
+#include <algorithm>
+#include <new>
 #include "pgngame.h"
 #include "pgnstream.h"
 #include "mersenne.h"
+
+namespace {
+
+/*! Compares entries (and keys) by key, for the binary search. */
+struct KeyLess
+{
+	template<typename T>
+	bool operator()(const T& a, quint64 key) const { return a.key < key; }
+	template<typename T>
+	bool operator()(quint64 key, const T& a) const { return key < a.key; }
+	template<typename T>
+	bool operator()(const T& a, const T& b) const { return a.key < b.key; }
+};
+
+} // namespace
 
 
 QDataStream& operator>>(QDataStream& in, OpeningBook* book)
@@ -40,9 +58,8 @@ QDataStream& operator>>(QDataStream& in, OpeningBook* book)
 
 QDataStream& operator<<(QDataStream& out, const OpeningBook* book)
 {
-	OpeningBook::Map::const_iterator it;
-	for (it = book->m_map.constBegin(); it != book->m_map.constEnd(); ++it)
-		book->writeEntry(it, out);
+	for (const auto& e : book->m_entries)
+		book->writeEntry(e.key, e.entry, out);
 
 	return out;
 }
@@ -90,28 +107,95 @@ OpeningBook::~OpeningBook()
 {
 }
 
+OpeningBook::AccessMode OpeningBook::mode() const
+{
+	return m_mode;
+}
+
+qint64 OpeningBook::memorySize() const
+{
+	return static_cast<qint64>(m_entries.capacity() * sizeof(KeyEntry));
+}
+
 bool OpeningBook::read(const QString& filename)
 {
 	m_filename = filename;
-	QFile file(filename);
-	if (!file.open(QIODevice::ReadOnly))
-		return false;
-
-	if ((file.size() % entrySize()) != 0)
+	std::vector<KeyEntry>().swap(m_entries);
 	{
-		qWarning("Invalid size for opening book %s",
-			 qUtf8Printable(filename));
-		return false;
+		QFile file(filename);
+		if (!file.open(QIODevice::ReadOnly))
+			return false;
+
+		if ((file.size() % entrySize()) != 0)
+		{
+			qWarning("Invalid size for opening book %s",
+				 qUtf8Printable(filename));
+			return false;
+		}
 	}
 
 	if (m_mode == Disk)
 		return true;
 
-	m_map.clear();
-	QDataStream in(&file);
-	in >> this;
+	return readToRam(filename);
+}
 
-	return !m_map.isEmpty();
+bool OpeningBook::readToRam(const QString& filename)
+{
+	static_assert(sizeof(KeyEntry) == 16, "KeyEntry must be 16 bytes");
+
+	QFile file(filename);
+	if (!file.open(QIODevice::ReadOnly))
+		return false;
+	const qint64 step = entrySize();
+	const qint64 n = file.size() / step;
+	try
+	{
+		m_entries.reserve(static_cast<size_t>(n));
+	}
+	catch (const std::bad_alloc&)
+	{
+		qWarning("Not enough memory to load opening book %s, reading it from disk",
+			 qUtf8Printable(filename));
+		m_mode = Disk;
+		return true;
+	}
+
+	// Read in chunks of 64K entries, so the peak memory is the size of the book
+	const qint64 chunk_entries = 1 << 16;
+	std::vector<char> buf(static_cast<size_t>(qMin(n, chunk_entries) * step));
+	for (qint64 i = 0; i < n; )
+	{
+		const qint64 k = qMin(chunk_entries, n - i);
+		const qint64 bytes = k * step;
+		if (file.read(buf.data(), bytes) != bytes)
+		{
+			qWarning("Could not read opening book %s",
+				 qUtf8Printable(filename));
+			std::vector<KeyEntry>().swap(m_entries);
+			return false;
+		}
+		for (qint64 j = 0; j < k; j++)
+		{
+			KeyEntry e;
+			e.entry = entryFromBytes(buf.data() + j * step, &e.key);
+			m_entries.push_back(e);
+		}
+		i += k;
+	}
+
+	// Book files are sorted by key; keep the file order of the moves of a position
+	if (!std::is_sorted(m_entries.begin(), m_entries.end(), KeyLess()))
+		std::stable_sort(m_entries.begin(), m_entries.end(), KeyLess());
+
+	return !m_entries.empty();
+}
+
+OpeningBook::Entry OpeningBook::entryFromBytes(const char* data, quint64* key) const
+{
+	QByteArray bytes = QByteArray::fromRawData(data, entrySize());
+	QDataStream in(bytes);
+	return readEntry(in, key);
 }
 
 bool OpeningBook::write(const QString& filename) const
@@ -128,19 +212,18 @@ bool OpeningBook::write(const QString& filename) const
 
 void OpeningBook::addEntry(const Entry& entry, quint64 key)
 {
-	Map::iterator it = m_map.find(key);
-	while (it != m_map.end() && it.key() == key)
+	auto range = std::equal_range(m_entries.begin(), m_entries.end(), key, KeyLess());
+	for (auto it = range.first; it != range.second; ++it)
 	{
-		Entry& tmp = it.value();
+		Entry& tmp = it->entry;
 		if (tmp.pgMove == entry.pgMove)
 		{
 			tmp.weight += entry.weight;
 			return;
 		}
-		++it;
 	}
-	
-	m_map.insert(key, entry);
+
+	m_entries.insert(range.second, KeyEntry{ key, entry });
 }
 
 int OpeningBook::import(const PgnGame& pgn, int maxMoves)
@@ -255,9 +338,14 @@ QList<OpeningBook::Entry> OpeningBook::entriesFromDisk(quint64 key) const
 
 QList<OpeningBook::Entry> OpeningBook::entries(quint64 key) const
 {
-	if (m_mode == Ram)
-		return m_map.values(key);
-	return entriesFromDisk(key);
+	if (m_mode == Disk)
+		return entriesFromDisk(key);
+
+	QList<Entry> entries;
+	auto range = std::equal_range(m_entries.begin(), m_entries.end(), key, KeyLess());
+	for (auto it = range.first; it != range.second; ++it)
+		entries << it->entry;
+	return entries;
 }
 
 Chess::GenericMove OpeningBook::move(quint64 key) const
