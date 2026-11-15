@@ -307,6 +307,7 @@ add_executable(gui
 	projects/gui/src/cutechessapp.cpp
 	projects/gui/src/plaintextlog.cpp
 	projects/gui/src/pathlineedit.cpp
+	projects/gui/src/busywindow.cpp
 
 	projects/gui/ui/settingsdlg.ui
 	projects/gui/ui/solutiondlg.ui

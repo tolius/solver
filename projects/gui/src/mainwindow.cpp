@@ -69,6 +69,7 @@
 #include "humanplayer.h"
 #include "chessengine.h"
 #include "settingsdlg.h"
+#include "busywindow.h"
 
 #if 0
 #include <modeltest.h>
@@ -1126,6 +1127,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
 {
 	if (m_readyToClose)
 	{
+		// Freeing a big solution takes long after the window is closed; main() closes this message
+		BusyWindow::showMessage(tr("Closing %1...").arg(QApplication::applicationName()), this);
 		writeSettings();
 		QMainWindow::closeEvent(event);
 		return;
@@ -1205,11 +1208,14 @@ void MainWindow::openSolution(QModelIndex index, SolutionItem* item)
 	}
 	m_solution = item->solution();
 	connect(m_solution.get(), SIGNAL(Message(const QString&, MessageType)), this, SLOT(logMessage(const QString&, MessageType)));
+	bool is_busy_window_shown = false; // here, not at the start (main())
 	if (m_solution) {
 		if (m_solutionsWidget) {
 			m_solutionsWidget->setEnabled(false);
 			qApp->processEvents();
 		}
+		is_busy_window_shown = !BusyWindow::isShown();
+		BusyWindow::showMessage(tr("Loading solution: %1...").arg(m_solution->nameToShow(true)), this);
 		m_solution->activate();
 		auto [str_opening, _] = compose_string(m_solution->openingMoves(), QChar(' '), true);
 		m_log->setOpening(str_opening);
@@ -1242,6 +1248,8 @@ void MainWindow::openSolution(QModelIndex index, SolutionItem* item)
 	m_solutionsModel->highlight(index);
 	if (m_solutionsWidget)
 		m_solutionsWidget->setEnabled(true);
+	if (is_busy_window_shown)
+		BusyWindow::hideWindow();
 
 	QString app_name = QApplication::applicationName();
 	setWindowTitle(m_solution ? tr("%1: %2").arg(app_name).arg(m_solution->nameToShow()) : app_name);

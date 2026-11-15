@@ -36,6 +36,7 @@
 
 #include "mainwindow.h"
 #include "settingsdlg.h"
+#include "busywindow.h"
 #ifndef Q_OS_WIN32
 #	include <sys/types.h>
 #	include <pwd.h>
@@ -174,6 +175,7 @@ MainWindow* CuteChessApplication::newGameWindow(ChessGame* game)
 	m_gameWindows.prepend(mainWindow);
 	mainWindow->show();
 	m_initialWindowCreated = true;
+	BusyWindow::hideWindow(); // "Starting..." of main()
 
 	return mainWindow;
 }

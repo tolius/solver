@@ -19,6 +19,7 @@
 */
 
 #include "cutechessapp.h"
+#include "busywindow.h"
 
 #include "board/genericmove.h"
 #include "board/move.h"
@@ -34,15 +35,47 @@
 #include "tb/uci.h"
 #include "tb/syzygy/tbprobe.h"
 
+#include <QDir>
+#include <QLockFile>
 #include <QLoggingCategory>
 #include <QTextStream>
 #include <QStringList>
 #include <QMetaType>
 #include <QTranslator>
 #include <QSysInfo>
+#include <cstdlib>
+
+#include <variant.h>
 
 namespace PSQT {
 	void init();
+}
+
+// Lets one instance (of the variant) run at a time. Loading and closing a big solution take long,
+// with no main window; a second instance started meanwhile would merge and rewrite the same
+// solution files. Returns false if the user didn't want to wait for the other instance.
+static bool lockInstance(CuteChessApplication& app)
+{
+	static QLockFile* lock = nullptr;
+	QString path = QDir(app.configPath()).filePath(QString("%1.lock").arg(variant::APP_NAME));
+	lock = new QLockFile(path);
+	lock->setStaleLockTime(0); // the lock of a running instance never gets stale; of a crashed one it does
+	if (!lock->tryLock(0))
+	{
+		if (lock->error() != QLockFile::LockFailedError) {
+			qWarning("Could not create the lock file %s", qUtf8Printable(path));
+			return true;
+		}
+		bool is_ok = BusyWindow::waitFor(
+		    QObject::tr("Another instance of %1 is running or still closing.\n\nWaiting for it to finish...")
+		        .arg(variant::APP_NAME),
+		    []() { return lock->tryLock(100); });
+		if (!is_ok)
+			return false;
+	}
+	// Released at exit: after the main window and the solution data are freed (not when main() returns)
+	std::atexit([]() { lock->unlock(); });
+	return true;
 }
 
 
@@ -103,8 +136,15 @@ int main(int argc, char* argv[])
 		}
 		arguments.takeFirst();
 	}
+	if (!lockInstance(app)) {
+		BusyWindow::hideWindow();
+		return 0;
+	}
+	BusyWindow::showMessage(QObject::tr("Starting %1...").arg(variant::APP_NAME)); // closed when the main window is shown
 	app.newDefaultGame();
-	return app.exec();
+	int ret = app.exec();
+	BusyWindow::hideWindow();
+	return ret;
 
 	Threads.set(0);
 }
