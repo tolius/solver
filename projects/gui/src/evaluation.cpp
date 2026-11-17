@@ -1084,6 +1084,7 @@ void Evaluation::startEngine()
 		emit Message("Auto mode initiated when NNUE mode is on.", MessageType::warning);
 	to_keep_solving = session.is_auto && solver;
 	bool to_repeat = session.to_repeat;
+	bool to_clear_hash = false;
 	if (to_repeat)
 	{
 		session.to_repeat = false;
@@ -1127,6 +1128,7 @@ void Evaluation::startEngine()
 				depth_limit = solver->settings().max_depth;
 				is_super_boost = ss->is_super_boost;
 				is_multi_boost = ss->is_multi_boost;
+				to_clear_hash = ss->to_clear_hash;
 				ui->label_Alt->setText(ss->alt_step >= 0 ? tr("A%1").arg(ss->alt_step) : "");
 			}
 			else {
@@ -1173,6 +1175,8 @@ void Evaluation::startEngine()
 		engine->setOption("Hash", engine_hash);
 		updateClearCaches();
 	}
+	if (to_clear_hash)
+		engine->write("ucinewgame"); // the solver searches again after a failed proof: no mates from the old hash
 	engine->setOption("MultiPV", session.multi_pv);
 	quint64 num_nodes = 0;
 	if (solver && session.is_auto) {

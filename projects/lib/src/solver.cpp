@@ -1067,10 +1067,38 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 		{
 			shared_ptr<SolutionEntry> engine_entry;
 			evaluate_position(move, info, best_move, solver_move, engine_entry);
-			// The engine's cache (TT) is useful for the proof of the engine's move only.
-			if (engine_entry && engine_entry->pgMove == best_move->pgMove && !best_move->is_overridden()
-			    && !only_upper_level && !to_copy_solution && engine_entry->score() > WIN_THRESHOLD)
-				prove(*engine_entry);
+			auto report_failed_proof = [&](const QString& failed_reply, bool is_again) {
+				QString reply_san = failed_reply;
+				board->makeMove(best_move->move(board));
+				auto reply = board->moveFromLanString(failed_reply);
+				if (!reply.isNull())
+					reply_san = board->moveString(reply, Chess::Board::StandardAlgebraic);
+				board->undoMove();
+				emit_message(QString("...Proof failed%1: %2 %3, no mate in time after %4: %5")
+				                 .arg(is_again ? " again" : "")
+				                 .arg(best_move->san(board))
+				                 .arg(best_move->scoreText())
+				                 .arg(reply_san)
+				                 .arg(get_move_stack(board)),
+				             is_again ? MessageType::error : MessageType::warning);
+			};
+			if (is_proof_needed(engine_entry, best_move)) {
+				QString failed_reply = prove(*engine_entry);
+				if (!failed_reply.isEmpty()) {
+					report_failed_proof(failed_reply, false);
+					refuted_key = board->key();
+					to_clear_engine_hash = true;
+					engine_entry.reset();
+					evaluate_position(move, info, best_move, solver_move, engine_entry);
+					refuted_key = 0;
+					to_clear_engine_hash = false;
+					if (is_proof_needed(engine_entry, best_move)) {
+						failed_reply = prove(*engine_entry);
+						if (!failed_reply.isEmpty())
+							report_failed_proof(failed_reply, true); // kept: the subtree shows the real mate
+					}
+				}
+			}
 		}
 		is_solver_path = (solver_move && solver_move->pgMove == best_move->pgMove) || (is_solver_Watkins && (board->plyCount() < sol->WatkinsStartingPly));
 		if (!info.is_alt())
@@ -1271,6 +1299,8 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 	auto best_move = get_saved();
 	if (best_move && best_move->is_overridden())
 		return best_move;
+	if (best_move && board->key() == refuted_key)
+		best_move = nullptr; // its mate failed the proof (see find_solution()): searched again from scratch
 
 	float max_search_time = 0.50f * s.max_search_time;
 	quint32 old_best_move_depth = best_move ? best_move->depth() : 0;
@@ -1315,6 +1345,8 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 	solver_session->is_super_boost = is_super_boost;
 	solver_session->move_score = (move.isNull() || move.score() == UNKNOWN_SCORE) ? MoveEvaluation::NULL_SCORE : move.score();
 	solver_session->alt_step = info.alt_steps; // (info.alt_steps == NO_ALT_STEPS) ? NO_ALT_STEPS : (max_alt_steps - info.alt_steps + 1);
+	solver_session->to_clear_hash = to_clear_engine_hash;
+	to_clear_engine_hash = false; // only for this search
 //	best_move = Move(None);
 	int depth = min_depth;
 	int move_depth = move.isNull() ? 0 : static_cast<int>(move.depth());
@@ -1548,7 +1580,14 @@ void Solver::research_after_subtree(SolverMove& move, const SolverMove& solved_m
 	}
 }
 
-void Solver::prove(const SolutionEntry& move)
+bool Solver::is_proof_needed(const std::shared_ptr<SolutionEntry>& engine_entry, const pMove& best_move) const
+{
+	// The engine's cache (TT) is useful for the proof of the engine's move only.
+	return engine_entry && best_move && engine_entry->pgMove == best_move->pgMove && !best_move->is_overridden()
+	       && !only_upper_level && !to_copy_solution && engine_entry->score() > WIN_THRESHOLD;
+}
+
+QString Solver::prove(const SolutionEntry& move)
 {
 	int mate = MATE_VALUE - move.score();
 	proof_request = make_shared<ProofRequest>(ProofRequest{ move.move(board), mate });
@@ -1575,13 +1614,16 @@ void Solver::prove(const SolutionEntry& move)
 	auto lines = proof_result;
 	proof_result.reset();
 	proof_request.reset();
-	save_proof(*lines, mate, proof_engine_version);
+	return save_proof(*lines, mate, proof_engine_version);
 }
 
-void Solver::save_proof(const QStringList& lines, int mate, uint8_t engine_version)
+QString Solver::save_proof(const QStringList& lines, int mate, uint8_t engine_version)
 {
+	// Returns the first reply (UCI) that the proof has failed against: no mate in time was found after
+	// it ("open fail"; not "open budget": then the nodes ran out).
+	QString failed_reply;
 	if (lines.isEmpty())
-		return; // not proven (e.g. the engine can't prove)
+		return failed_reply; // not proven (e.g. the engine can't prove)
 
 	num_proofs++;
 	quint32 depth = min(static_cast<quint32>(2 * mate), REAL_DEPTH_LIMIT);
@@ -1601,6 +1643,8 @@ void Solver::save_proof(const QStringList& lines, int mate, uint8_t engine_versi
 			num_proof_replies++;
 			if (tokens.size() > 2 && tokens[2] == "ok")
 				num_proven_replies++;
+			else if (tokens.size() > 3 && tokens[2] == "open" && tokens[3] == "fail" && failed_reply.isEmpty())
+				failed_reply = tokens[1];
 			continue;
 		}
 		if (tokens[0] != "proof")
@@ -1631,6 +1675,7 @@ void Solver::save_proof(const QStringList& lines, int mate, uint8_t engine_versi
 		emit_message(QString("Failed to read %1 proof lines: %2").arg(num_errors).arg(get_move_stack(board)), MessageType::warning);
 	if (status != Status::solving)
 		throw stopProcessing();
+	return failed_reply;
 }
 
 void Solver::update_max_move(int16_t score, QString move_sequence)

@@ -76,6 +76,7 @@ struct LIB_EXPORT SolverSession
 	bool is_endgame;
 	int move_score;
 	int alt_step;
+	bool to_clear_hash = false; // the engine's hash is cleared before the search
 };
 
 struct LIB_EXPORT SolverEvalResult
@@ -200,8 +201,9 @@ protected:
 	void research_after_subtree(SolverMove& move, const SolverMove& solved_move, SolverState& info, const char* reason);
 	void research_transposition(SolverMove& move, const SolverMove& solved_move, SolverState& info, int num_forced_moves = 0);
 	pMove get_proven_move(const SolverMove& move) const;
-	void prove(const SolutionEntry& move);
-	void save_proof(const QStringList& lines, int mate, uint8_t engine_version);
+	QString prove(const SolutionEntry& move);
+	QString save_proof(const QStringList& lines, int mate, uint8_t engine_version);
+	bool is_proof_needed(const std::shared_ptr<SolutionEntry>& engine_entry, const pMove& best_move) const;
 	void update_max_move(int16_t score, QString move_sequence = "");
 	bool is_stop_move(const SolverMove& m, const SolverState& info) const;
 	pMove get_existing(pBoard board) const;
@@ -240,6 +242,8 @@ protected:
 	std::map<uint64_t, quint64> new_positions;
 	std::map<uint64_t, qint16> researched_positions; // research_after_subtree(): the expected score
 	std::map<uint64_t, qint16> failed_restores; // get_engine_move(): the expected score the engine has failed to restore
+	uint64_t refuted_key = 0; // find_solution(): the position whose engine move failed its proof (its saved move is ignored)
+	bool to_clear_engine_hash = false; // the next engine search starts with an empty hash
 	std::shared_ptr<SolverSession> solver_session;
 	SolverEvalResult eval_result;
 	std::shared_ptr<SolutionEntry> engine_result; // of the last engine search
