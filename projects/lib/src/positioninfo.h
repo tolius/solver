@@ -183,6 +183,9 @@ struct SolverMove : public SolutionEntry
 	// The longest line from here goes through a position that was solved before a shorter proof
 	// of it was found (the solver keeps the solved move; a re-run of the lower level uses the proof).
 	bool is_suboptimal = false;
+	// The longest line from here is longer than expected because of a transposition below that was
+	// solved earlier in this run with a longer mate (it's re-searched there, not in the positions above).
+	bool is_longer_by_transposition = false;
 };
 
 

@@ -197,6 +197,7 @@ void SolverMove::clearData(bool clear_moves)
 	learn = 0;
 	size = 0;
 	is_suboptimal = false;
+	is_longer_by_transposition = false;
 	if (clear_moves)
 		moves.clear();
 }

@@ -277,6 +277,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	trans.clear();
 	new_positions.clear();
 	researched_positions.clear();
+	failed_restores.clear();
 	max_num_moves = 0;
 	num_max_lines = 0;
 	max_lines_per_mate = QSettings().value("solver/max_lines_per_mate", DEFAULT_MAX_LINES_PER_MATE).toInt();
@@ -656,6 +657,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 	{
 		int16_t worst_score = MATE_VALUE;
 		bool is_worst_suboptimal = false; // all replies with the worst score are suboptimal
+		bool is_worst_by_transposition = false; // all replies with the worst score are longer because of transpositions
 		auto legal_moves = board->legalMoves();
 		assert(!legal_moves.isEmpty()); // otherwise it's a loss
 		if (move->moves.empty()) {
@@ -724,9 +726,13 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 			if (m->score() < worst_score) {
 				worst_score = m->score();
 				is_worst_suboptimal = m->is_suboptimal;
+				is_worst_by_transposition = m->is_longer_by_transposition;
 			}
-			else if (m->score() == worst_score && !m->is_suboptimal) {
-				is_worst_suboptimal = false;
+			else if (m->score() == worst_score) {
+				if (!m->is_suboptimal)
+					is_worst_suboptimal = false;
+				if (!m->is_longer_by_transposition)
+					is_worst_by_transposition = false;
 			}
 			if (info.is_alt() && info.alt_steps < 0)
 				break;
@@ -753,6 +759,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 		}
 		move->set_score(worst_score);
 		move->is_suboptimal = is_worst_suboptimal;
+		move->is_longer_by_transposition = is_worst_by_transposition;
 	}
 	else
 	{
@@ -813,11 +820,17 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 					                .arg(get_move_stack(board)),
 						MessageType::info);
 					//assert(move->score() <= m->score());  // error no greater than 1
-					research_after_subtree(*move, *m, info, "subtree");
+					// Not searched again if the line is longer because of a transposition below (it's
+					// re-searched there) or the engine has already failed to restore the expected mate here.
+					auto it_failed = failed_restores.find(board->key());
+					bool is_restore_failed = (it_failed != failed_restores.end() && it_failed->second >= move->score());
+					if (!m->is_longer_by_transposition && !is_restore_failed)
+						research_after_subtree(*move, *m, info, "subtree");
 				}
 				if (m->score() != FAKE_DRAW_SCORE)
 					move->set_score(m->score() - 1);
 				move->is_suboptimal = m->is_suboptimal;
+				move->is_longer_by_transposition = m->is_longer_by_transposition;
 			}
 			//if (move->score() <= ABOVE_EG && s.score_limit == MATE_VALUE && info.alt_steps == NO_ALT_STEPS)
 			//	emit_message(QString("...Not winning or just a transposition: %1 in %2").arg(move->move(board)).arg(get_move_stack(board)));
@@ -905,7 +918,8 @@ void Solver::analyse_position(SolverMove& move, SolverState& info)
 				                 .arg(best_move->san(board))
 				                 .arg(get_move_stack(board)),
 				             MessageType::std);
-				research_after_subtree(move, *best_move, info, "transp"); // expects move.score()
+				research_transposition(move, *best_move, info); // expects move.score()
+				move.is_longer_by_transposition = true;
 			}
 			// Check repetition
 			move.set_score(best_move->score() - 1);
@@ -1392,6 +1406,9 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 		                 .arg(get_move_stack(board)),
 		             MessageType::info);
 		best_move->set_time(static_cast<quint32>(max_search_time) + 1);
+		auto [it_failed, is_new] = failed_restores.try_emplace(board->key(), move.score());
+		if (!is_new && it_failed->second < move.score())
+			it_failed->second = move.score();
 	}
 
 	if (!old_best_move
@@ -1438,27 +1455,64 @@ Solver::pMove Solver::get_proven_move(const SolverMove& move) const
 	return make_shared<SolverMove>(entry);
 }
 
+bool Solver::is_research_needed(const SolverMove& move, const SolverState& info) const
+{
+	if (!to_research_after_subtree || info.is_alt())
+		return false;
+	// Once per position and run, unless a shorter mate is expected now (transpositions)
+	auto it_researched = researched_positions.find(board->key());
+	if (it_researched != researched_positions.end() && it_researched->second >= move.score())
+		return false;
+	size_t num_pieces = board->numPieces();
+	if (num_pieces <= variant::TB_PIECES)
+		return false;
+	if (num_pieces == variant::TB_PIECES + 1) {
+		auto [position, state] = boardToPosition(board);
+		if (is_endgame_available(position))
+			return false;
+	}
+	return true;
+}
+
+void Solver::research_transposition(SolverMove& move, const SolverMove& solved_move, SolverState& info, int num_forced_moves)
+{
+	auto legal_moves = board->legalMoves();
+	if (legal_moves.size() != 1) {
+		research_after_subtree(move, solved_move, info, num_forced_moves ? "after forced moves" : "transp");
+		return;
+	}
+	// The only move can't be improved, but its replies may lead to positions solved earlier in this
+	// run with longer mates: they are re-searched instead (otherwise the line stays longer in every run).
+	constexpr static int MAX_FORCED_MOVES = 3;
+	if (num_forced_moves >= MAX_FORCED_MOVES
+	    || solved_move.is_overridden()
+	    || move.score() <= WIN_THRESHOLD
+	    || move.score() >= MATE_VALUE - 2
+	    || !is_research_needed(move, info))
+		return;
+	researched_positions[board->key()] = move.score();
+	qint16 reply_score = move.score() + 1; // the score of the replies to the only move, as in process_move()
+	board->makeMove(legal_moves.front());
+	for (const auto& reply : board->legalMoves()) {
+		SolverMove reply_node(reply, board, reply_score, move.depth_time());
+		board->makeMove(reply);
+		auto existing = get_existing(board);
+		if (existing && existing->score() - 1 < reply_score) // see is_worst_trans in analyse_position()
+			research_transposition(reply_node, *existing, info, num_forced_moves + 1);
+		board->undoMove();
+	}
+	board->undoMove();
+}
+
 void Solver::research_after_subtree(SolverMove& move, const SolverMove& solved_move, SolverState& info, const char* reason)
 {
 	// The solved move gives a longer mate than expected. The engine searches the position again:
 	// now its hash has the lines of the subtree, so it may find a shorter mate it missed before.
 	// A shorter mate is saved for the next run (this run keeps the solved subtree).
-	if (!to_research_after_subtree || info.is_alt() || solved_move.is_overridden())
-		return;
-	// Once per position and run, unless a shorter mate is expected now (transpositions)
-	auto it_researched = researched_positions.find(board->key());
-	if (it_researched != researched_positions.end() && it_researched->second >= move.score())
+	if (solved_move.is_overridden() || !is_research_needed(move, info))
 		return;
 	if (board->legalMoves().size() <= 1)
 		return;
-	size_t num_pieces = board->numPieces();
-	if (num_pieces <= variant::TB_PIECES)
-		return;
-	if (num_pieces == variant::TB_PIECES + 1) {
-		auto [position, state] = boardToPosition(board);
-		if (is_endgame_available(position))
-			return;
-	}
 	auto alt_move = get_alt_move();
 	if (alt_move && alt_move->is_overridden())
 		return;
@@ -1484,6 +1538,13 @@ void Solver::research_after_subtree(SolverMove& move, const SolverMove& solved_m
 		                 .arg(result->getScore(false))
 		                 .arg(get_move_stack(board)),
 		             MessageType::std);
+	}
+	else {
+		QString best = result ? QString("%1 %2").arg(result->san(board)).arg(result->getScore(false)) : "nothing";
+		emit_message(QString("...Re-search failed, found %1: %2")
+		                 .arg(best)
+		                 .arg(get_move_stack(board)),
+		             MessageType::info); // bold
 	}
 }
 

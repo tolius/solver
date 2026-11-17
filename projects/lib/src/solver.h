@@ -196,7 +196,9 @@ protected:
 	void evaluate_position(SolverMove& move, SolverState& info, pMove& best_move, pMove& solver_move, std::shared_ptr<SolutionEntry>& engine_entry);
 	pMove get_only_move(SolverMove& move, SolverState& info);
 	pMove get_engine_move(SolverMove& move, SolverState& info, bool is_super_boost, bool to_force_search = false);
+	bool is_research_needed(const SolverMove& move, const SolverState& info) const;
 	void research_after_subtree(SolverMove& move, const SolverMove& solved_move, SolverState& info, const char* reason);
+	void research_transposition(SolverMove& move, const SolverMove& solved_move, SolverState& info, int num_forced_moves = 0);
 	pMove get_proven_move(const SolverMove& move) const;
 	void prove(const SolutionEntry& move);
 	void save_proof(const QStringList& lines, int mate, uint8_t engine_version);
@@ -237,6 +239,7 @@ protected:
 	std::set<uint64_t> trans;
 	std::map<uint64_t, quint64> new_positions;
 	std::map<uint64_t, qint16> researched_positions; // research_after_subtree(): the expected score
+	std::map<uint64_t, qint16> failed_restores; // get_engine_move(): the expected score the engine has failed to restore
 	std::shared_ptr<SolverSession> solver_session;
 	SolverEvalResult eval_result;
 	std::shared_ptr<SolutionEntry> engine_result; // of the last engine search
