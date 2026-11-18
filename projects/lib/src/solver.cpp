@@ -397,7 +397,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 			sol_name = QString("%1 %2").arg(sol_name).arg(san_moves.join(' '));
 		if (QSettings().value("solutions/clear_log_when_Auto_started", true).toBool())
 			emit clearLog();
-		emit Message(QString("Starting to solve %1 at the %2 level").arg(sol_name).arg(only_upper_level ? "UPPER" : "LOWER"), MessageType::info);
+		emit Message(QString("Starting to solve %1 at the %2 level").arg(sol_name).arg(only_upper_level ? "UPPER" : "LOWER"), MessageType::bold);
 		t_gui_update = steady_clock::now();
 		qApp->processEvents();
 		tree_state = SolverState(false);
@@ -440,7 +440,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	}
 	timer_log_update.stop();
 	line_to_log.clear();
-	emit Message(QString("Finishing solving %1 at the %2 level").arg(sol_name).arg(only_upper_level ? "UPPER" : "LOWER"), MessageType::info);
+	emit Message(QString("Finishing solving %1 at the %2 level").arg(sol_name).arg(only_upper_level ? "UPPER" : "LOWER"), MessageType::bold);
 	if (status != Status::solving) {
 		emit solvingStatusChanged();
 		return;
@@ -475,9 +475,9 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	if (to_rerun)
 		emit Message("Some lines are longer than proven: shorter proofs were found for positions that had already been solved. "
 		             "The book is not generated. Re-run the lower level to use the proofs (the proven positions don't need the engine).",
-		             MessageType::info);
+		             MessageType::bold);
 	else if (is_partial && !QSettings().value("solutions/generate_partial_books", false).toBool())
-		emit Message("The book is not generated because a sub-branch was solved (see \"Generate partial books\" in the settings).", MessageType::info);
+		emit Message("The book is not generated because a sub-branch was solved (see \"Generate partial books\" in the settings).", MessageType::bold);
 	else
 		is_created = create_book(t, num_opening_moves);
 	bool is_merged = sol->mergeAllFiles();
@@ -818,7 +818,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 					                .arg(SolutionEntry::score2Text(m->score() - 1))
 					                .arg(m->san(board))
 					                .arg(get_move_stack(board)),
-						MessageType::info);
+						MessageType::bold);
 					//assert(move->score() <= m->score());  // error no greater than 1
 					// Not searched again if the line is longer because of a transposition below (it's
 					// re-searched there) or the engine has already failed to restore the expected mate here.
@@ -870,7 +870,7 @@ void Solver::update_existing(pMove& m)
 	//					.arg(m_existing->scoreText())
 	//					.arg(m->scoreText())
 	//					.arg(get_move_stack(board, false, 400)),
-	//		MessageType::info);
+	//		MessageType::bold);
 	//}
 }
 
@@ -1011,7 +1011,7 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 			if (tb_dtz != egtb::DTZ_NONE && tb_dtz >= egtb::DTZ_MAX) {
 				QString msg = QString("No win ENDGAME: %1").arg(get_move_stack(board));
 				if (to_copy_solution)
-					emit_message(msg, MessageType::info);
+					emit_message(msg, MessageType::bold);
 				else
 					throw runtime_error(msg.toStdString());
 			}
@@ -1067,24 +1067,48 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 		{
 			shared_ptr<SolutionEntry> engine_entry;
 			evaluate_position(move, info, best_move, solver_move, engine_entry);
-			auto report_failed_proof = [&](const QString& failed_reply, bool is_again) {
-				QString reply_san = failed_reply;
+			auto reply_san = [&](const QString& reply_lan) {
+				QString san = reply_lan;
 				board->makeMove(best_move->move(board));
-				auto reply = board->moveFromLanString(failed_reply);
+				auto reply = board->moveFromLanString(reply_lan);
 				if (!reply.isNull())
-					reply_san = board->moveString(reply, Chess::Board::StandardAlgebraic);
+					san = board->moveString(reply, Chess::Board::StandardAlgebraic);
 				board->undoMove();
-				emit_message(QString("...Proof failed%1: %2 %3, no mate in time after %4: %5")
+				return san;
+			};
+			// Proves the engine's move. The searches of a proof can miss a mate, so a failed proof is
+			// retried with larger limits (the hash is kept). Returns the reply the retry has failed against.
+			auto prove_engine_move = [&]() {
+				QString failed_reply = prove(*engine_entry);
+				if (failed_reply.isEmpty())
+					return failed_reply;
+				QString first_reply = failed_reply;
+				failed_reply = prove(*engine_entry, PROOF_RETRY_EFFORT);
+				if (failed_reply.isEmpty())
+					emit_message(QString("...Proof retried: %1 %2 proven with %3x after %4 at first: %5")
+					                 .arg(best_move->san(board))
+					                 .arg(best_move->scoreText())
+					                 .arg(PROOF_RETRY_EFFORT)
+					                 .arg(reply_san(first_reply))
+					                 .arg(get_move_stack(board)),
+					             MessageType::std);
+				return failed_reply;
+			};
+			auto report_failed_proof = [&](const QString& failed_reply, bool is_again) {
+				emit_message(QString("...Proof failed%1: %2 %3, no mate in time after %4 with %5x: %6")
 				                 .arg(is_again ? " again" : "")
 				                 .arg(best_move->san(board))
 				                 .arg(best_move->scoreText())
-				                 .arg(reply_san)
+				                 .arg(reply_san(failed_reply))
+				                 .arg(PROOF_RETRY_EFFORT)
 				                 .arg(get_move_stack(board)),
-				             is_again ? MessageType::error : MessageType::warning);
+				             is_again ? MessageType::warning : MessageType::bold);
 			};
 			if (is_proof_needed(engine_entry, best_move)) {
-				QString failed_reply = prove(*engine_entry);
+				QString failed_reply = prove_engine_move();
 				if (!failed_reply.isEmpty()) {
+					// The engine's mate is probably wrong (e.g. it came from the engine's hash): the
+					// position is searched again with an empty hash, and its saved move is ignored.
 					report_failed_proof(failed_reply, false);
 					refuted_key = board->key();
 					to_clear_engine_hash = true;
@@ -1093,9 +1117,22 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 					refuted_key = 0;
 					to_clear_engine_hash = false;
 					if (is_proof_needed(engine_entry, best_move)) {
-						failed_reply = prove(*engine_entry);
+						failed_reply = prove_engine_move();
 						if (!failed_reply.isEmpty())
 							report_failed_proof(failed_reply, true); // kept: the subtree shows the real mate
+						else
+							emit_message(QString("...Searched again: %1 %2, proven: %3")
+							                 .arg(best_move->san(board))
+							                 .arg(best_move->scoreText())
+							                 .arg(get_move_stack(board)),
+							             MessageType::std);
+					}
+					else {
+						emit_message(QString("...Searched again: %1 %2, no proof (not the engine's move or no mate): %3")
+						                 .arg(best_move->san(board))
+						                 .arg(best_move->scoreText())
+						                 .arg(get_move_stack(board)),
+						             MessageType::std);
 					}
 				}
 			}
@@ -1128,7 +1165,7 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 		                .arg(SolutionEntry::score2Text(best_move->score() - 1))
 		                .arg(best_move->san(board))
 		                .arg(move_stack),
-			MessageType::info);
+			MessageType::bold);
 	}
 	if ((is_endgame && !evaluate_endgames
 			&& (num_pieces <= variant::TB_PIECES || (num_pieces == variant::TB_PIECES + 1 && !to_copy_solution && best_move->score() > endgame5_score_limit)))
@@ -1327,7 +1364,7 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 		                 .arg(best_move->time())
 		                 .arg(max_search_time)
 		                 .arg(get_move_stack(board)),
-		             MessageType::info);
+		             MessageType::std); // only a failure is in bold (see below)
 	else if (is_score_ok && best_move && to_fix_engine_v0 && only_upper_level && best_move->is_old_version()) {
 		bool is_last_move = is_stop_move(*best_move, info);
 		is_score_ok = !is_last_move;
@@ -1436,11 +1473,20 @@ Solver::pMove Solver::get_engine_move(SolverMove& move, SolverState& info, bool 
 		                 .arg(best_move->time())
 		                 .arg(static_cast<quint32>(max_search_time) + 1)
 		                 .arg(get_move_stack(board)),
-		             MessageType::info);
+		             MessageType::bold);
 		best_move->set_time(static_cast<quint32>(max_search_time) + 1);
 		auto [it_failed, is_new] = failed_restores.try_emplace(board->key(), move.score());
 		if (!is_new && it_failed->second < move.score())
 			it_failed->second = move.score();
+	}
+	else if (re_ensure && !to_force_search && abs(best_move->score()) <= abs(move.score())) {
+		emit_message(QString("...Re-ensure failed %1: %2->%3, t=%4: %5")
+		                 .arg(best_move->san(board))
+		                 .arg(move.scoreText())
+		                 .arg(best_move->scoreText())
+		                 .arg(best_move->time())
+		                 .arg(get_move_stack(board)),
+		             MessageType::bold);
 	}
 
 	if (!old_best_move
@@ -1576,7 +1622,7 @@ void Solver::research_after_subtree(SolverMove& move, const SolverMove& solved_m
 		emit_message(QString("...Re-search failed, found %1: %2")
 		                 .arg(best)
 		                 .arg(get_move_stack(board)),
-		             MessageType::info); // bold
+		             MessageType::bold);
 	}
 }
 
@@ -1587,10 +1633,10 @@ bool Solver::is_proof_needed(const std::shared_ptr<SolutionEntry>& engine_entry,
 	       && !only_upper_level && !to_copy_solution && engine_entry->score() > WIN_THRESHOLD;
 }
 
-QString Solver::prove(const SolutionEntry& move)
+QString Solver::prove(const SolutionEntry& move, int effort)
 {
 	int mate = MATE_VALUE - move.score();
-	proof_request = make_shared<ProofRequest>(ProofRequest{ move.move(board), mate });
+	proof_request = make_shared<ProofRequest>(ProofRequest{ move.move(board), mate, effort });
 	proof_result.reset();
 
 	/// Prove.
@@ -1698,7 +1744,7 @@ void Solver::update_max_move(int16_t score, QString move_sequence)
 		if (is_new_max)
 			onLogUpdate();
 		emit_message(QString("MAX #%1: %2%3").arg(new_num_moves).arg(move_stack).arg(move_sequence),
-			is_new_max ? MessageType::info : MessageType::std, true);
+			is_new_max ? MessageType::bold : MessageType::std, true);
 	}
 	else {
 		auto move_stack = get_move_stack(board, false);
@@ -1862,7 +1908,7 @@ void Solver::add_existing(const SolverMove& move, bool is_stop_move)
 			if (to_log_max_line()) {
 				onLogUpdate();
 				auto move_stack = get_move_stack(board, false);
-				emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::info, true);
+				emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::bold, true);
 			}
 		}
 		return;
@@ -1877,7 +1923,7 @@ void Solver::add_existing(const SolverMove& move, bool is_stop_move)
 			if (is_stop_move && to_log_max_line()) {
 				onLogUpdate();
 				auto move_stack = get_move_stack(board, false);
-				emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::info, true);
+				emit_message(QString("MAX #%1: %2").arg(max_num_moves).arg(move_stack), MessageType::bold, true);
 			}
 		}
 		else if (to_print_all_max && new_num_moves == max_num_moves && is_stop_move && to_log_max_line()) {
@@ -2148,7 +2194,7 @@ void Solver::correct_score(qint16& score, qint16 sub_score, bool is_their_turn, 
 				                .arg(m->scoreText())
 				                .arg(SolutionEntry::score2Text(new_score))
 				                .arg(get_move_stack(board)),
-			             MessageType::info);
+			             MessageType::bold);
 		}
 		//else if (m->score() < new_score) {
 		//	//emit_message(QString("Correct score from %1 to %2 for %3").arg(m->scoreText()).arg(SolutionEntry::score2Text(new_score)).arg(get_move_stack(board)));

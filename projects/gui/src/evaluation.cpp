@@ -1908,11 +1908,14 @@ void Evaluation::onProvePosition()
 
 	is_proving = true;
 	proof_lines.clear();
-	quint64 nodes = static_cast<quint64>(solver->settings().proof_time) * nodesPerS();
+	quint64 effort = static_cast<quint64>(std::max(1, request->effort));
+	quint64 nodes = static_cast<quint64>(solver->settings().proof_time) * nodesPerS() * effort;
+	QString search_nodes = (effort > 1) ? QString(" searchnodes %1").arg(PROOF_SEARCH_NODES * effort) : QString();
 	engine->write(QString("position fen %1").arg(pos->fenString()));
-	engine->write(QString("prove mate %1 nodes %2 move %3")
+	engine->write(QString("prove mate %1 nodes %2%3 move %4")
 	                  .arg(request->mate)
 	                  .arg(nodes)
+	                  .arg(search_nodes)
 	                  .arg(pos->moveString(request->move, Chess::Board::LongAlgebraic)));
 	reportStatusInfo("Proving", QString("#%1").arg(request->mate));
 }

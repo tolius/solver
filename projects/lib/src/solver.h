@@ -93,7 +93,11 @@ struct LIB_EXPORT ProofRequest
 {
 	Chess::Move move;
 	int mate;
+	int effort = 1; // the node budget of the proof and the node limit of its searches are multiplied by it
 };
+
+constexpr static quint64 PROOF_SEARCH_NODES = 1'500'000; // the engine's default node limit of the searches of a proof
+constexpr static int PROOF_RETRY_EFFORT = 10; // a failed proof is retried with larger limits (see ProofRequest)
 
 enum class SolverMode
 {
@@ -201,7 +205,7 @@ protected:
 	void research_after_subtree(SolverMove& move, const SolverMove& solved_move, SolverState& info, const char* reason);
 	void research_transposition(SolverMove& move, const SolverMove& solved_move, SolverState& info, int num_forced_moves = 0);
 	pMove get_proven_move(const SolverMove& move) const;
-	QString prove(const SolutionEntry& move);
+	QString prove(const SolutionEntry& move, int effort = 1);
 	QString save_proof(const QStringList& lines, int mate, uint8_t engine_version);
 	bool is_proof_needed(const std::shared_ptr<SolutionEntry>& engine_entry, const pMove& best_move) const;
 	void update_max_move(int16_t score, QString move_sequence = "");

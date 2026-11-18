@@ -1374,7 +1374,7 @@ void MainWindow::logMessage(const QString& message, MessageType type)
 		cursor.insertHtml(QString("<span style=\"background-color:red;color:white\">%1</span>").arg(msg));
 	else if (type == MessageType::warning)
 		cursor.insertHtml(QString("<b style=\"%1\">%2</b>").arg(style(8, 8, 0)).arg(msg));
-	else if (type == MessageType::info)
+	else if (type == MessageType::bold)
 		cursor.insertHtml(QString("<b>%1</b>").arg(msg));
 	else if (type == MessageType::success)
 		cursor.insertHtml(QString("<b style=\"%1\">%2</b>").arg(style(0, 8, 0)).arg(msg));

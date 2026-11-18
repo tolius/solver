@@ -121,7 +121,7 @@ void SolverResults::verify(FileType book_type)
 			board->makeMove(move);
 		t_gui_update = steady_clock::now();
 		QString path_book = sol->path(book_type);
-		emit Message(QString("Verifying %1... ").arg(sol->filenames[book_type]), MessageType::info);
+		emit Message(QString("Verifying %1... ").arg(sol->filenames[book_type]), MessageType::bold);
 		
 		v_num_TBs = 0;
 		v_num_overridden_TBs = 0;
@@ -279,7 +279,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 			if (!board->isLegalMove(move))
 			{
 				if (move.isNull()) {
-					emit_message(QString("STOP move #%1: %2").arg(FAKE_MATE_VALUE - move_score).arg(get_move_stack(board)), MessageType::info);
+					emit_message(QString("STOP move #%1: %2").arg(FAKE_MATE_VALUE - move_score).arg(get_move_stack(board)), MessageType::bold);
 					return { true, move_score, 0 };
 				}
 				emit Message(QString("Illegal move: %1! %2").arg(moves.front().san(board)).arg(get_move_stack(board)), MessageType::error);
@@ -509,7 +509,7 @@ void SolverResults::shorten()
 		for (const auto& move : sol->branch)
 			board->makeMove(move);
 		t_gui_update = steady_clock::now();
-		emit Message("Shortening... ", MessageType::info);
+		emit Message("Shortening... ", MessageType::bold);
 
 		s_num_processed = 0;
 		s_min_dtw = MATE_VALUE;

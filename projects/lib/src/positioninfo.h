@@ -105,7 +105,7 @@ public:
 
 enum class MessageType
 {
-	std, info, warning, error, success
+	std, bold, warning, error, success
 };
 
 enum class SolutionInfoState : int

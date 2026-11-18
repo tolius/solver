@@ -1299,7 +1299,7 @@ std::vector<SolutionEntry> Solution::eSolutionEntries(Chess::Board* board, bool 
 				{
 					if (opening_moves->size() != WatkinsStartingPly) {
 						WatkinsStartingPly = static_cast<int>(opening_moves->size());
-						emit Message(QString("The starting ply for the Watkins solution changed to %1").arg(WatkinsStartingPly), MessageType::info);
+						emit Message(QString("The starting ply for the Watkins solution changed to %1").arg(WatkinsStartingPly), MessageType::bold);
 					}
 					shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
 					temp_board->setFenString(temp_board->defaultFenString());
