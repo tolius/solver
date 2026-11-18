@@ -36,7 +36,7 @@ constexpr static int INFINITE_EXTRA_ENGINE_TIME = -1; // saved: search until the
 constexpr static int DEFAULT_MAX_LINES_PER_MATE = 10; // Settings: General: MAX lines per mate
 constexpr static int ALL_MAX_LINES_PER_MATE = 100; // no limit
 
-constexpr static uint8_t LATEST_ENGINE_VERSION = 7; // +1 for NNUE, starting from 5
+constexpr static uint8_t LATEST_ENGINE_VERSION = 9; // +1 for NNUE, starting from 5
 
 constexpr static QChar SEP_MOVES = '_';
 

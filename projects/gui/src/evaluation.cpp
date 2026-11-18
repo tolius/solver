@@ -697,13 +697,17 @@ void Evaluation::onEngineReady()
 			bool ok;
 			int num = str_num.toInt(&ok);
 			if (ok && variant::is_atomic) {
-				engine_version = (num >= 261018) ? LATEST_ENGINE_VERSION : UNKNOWN_ENGINE_VERSION; // atomic EGTB, 3-5 pieces
+				engine_version =
+				      (num == 261118)                  ? 9 // 48-bit TT keys
+				    : (261018 <= num && num < 261025)  ? 7 // atomic EGTB, 3-5 pieces
+				                                       : UNKNOWN_ENGINE_VERSION;
 				engine_name = engine_name.left(i + 1) + str_num;
 				ui->label_Engine->setText(engine_name);
 			}
 			else if (ok) {
 				engine_version =
-				      (261018 <= num && num <= 261025) ? 7 // fix best move output, add prove command, root split
+				      (num == 261118)                  ? 9 // 48-bit TT keys (8 = 7 with NNUE)
+				    : (261018 <= num && num <= 261025) ? 7 // fix best move output, add prove command, root split
 				    : (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
 				    : (240226 <= num && num <= 240630) ? 3 // use F-SF depths, use new EGTB
