@@ -1633,7 +1633,10 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 	quint64 move_time = nodes / nodesPerS();
 	int ti = (int)move_time;
 	bool is_score_good = false;
-	if (abs_score > s.score_to_add_time || is_endgame || is_super_boost || (move_score == NULL_SCORE && abs(move_score) > ABOVE_EG))
+	bool is_below_saved_win = (s.dont_lose_winning_sequence && move_score != NULL_SCORE
+	                           && abs(move_score) > WIN_THRESHOLD && abs_score <= abs(move_score));
+	// New positions (no saved score) always get the extra time
+	if (abs_score > s.score_to_add_time || is_endgame || is_super_boost || move_score == NULL_SCORE || abs(move_score) > ABOVE_EG)
 	{
 		// Check if depth is sufficient
 		is_score_good = (move_score == NULL_SCORE || abs(move_score) <= ABOVE_EG || abs_score > abs(move_score));
@@ -1664,11 +1667,9 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 			}
 			else
 			{
-				bool was_score_ok = (!solver || !s.dont_lose_winning_sequence || move_score == NULL_SCORE
-								     || abs(move_score) <= WIN_THRESHOLD || abs_score > abs(move_score));
-				QString info_target = was_score_ok ? QString("-->%1").arg(score_to_text(abs_score))
-				                                   : QString("%1-->%2").arg(score_to_text(abs_score)).arg(score_to_text(abs(move_score) + 1));
-				if (is_infinite_restore)
+				QString info_target = is_below_saved_win ? QString("%1-->%2").arg(score_to_text(abs_score)).arg(score_to_text(abs(move_score) + 1))
+				                                         : QString("-->%1").arg(score_to_text(abs_score));
+				if (is_infinite_restore && is_below_saved_win)
 				{
 					reportStatusInfo("Searching until found", info_target); // no time limit: see the final stop below
 				}
@@ -1697,7 +1698,7 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 	int progress_value = std::max(1, std::min(max_val, std::max(depth_progress, time_progress)));
 	if (progress_value > eval_data.progress)
 		updateProgress(progress_value);
-	bool is_unlimited = (is_infinite_restore && !is_score_ok && session.is_auto); // until the expected mate is found
+	bool is_unlimited = (is_infinite_restore && !is_score_ok && is_below_saved_win && session.is_auto); // until the saved mate is beaten
 	if (is_unlimited && !is_searching_until_found && static_cast<int>(move_time) > s.std_engine_time) {
 		is_searching_until_found = true;
 		emit Message(tr("...Searching until %1 is found (%2 now): %3")
@@ -1712,12 +1713,19 @@ void Evaluation::checkProgress(quint64 nodes, bool no_progress, int depth)
 		{
 			if (!is_score_ok) {
 				QString move_stack = get_move_stack(board_);
-				emit Message(tr("...Bad sequence! %1 <= %2: %3 in %4")
-				                 .arg(score_to_text(abs_score))
-				                 .arg(score_to_text(move_score))
-				                 .arg(best_move)
-				                 .arg(move_stack),
-				             MessageType::warning);
+				if (is_below_saved_win)
+					emit Message(tr("...Bad sequence! %1 <= %2: %3 in %4")
+					                 .arg(score_to_text(abs_score))
+					                 .arg(score_to_text(move_score))
+					                 .arg(best_move)
+					                 .arg(move_stack),
+					             MessageType::warning);
+				else
+					emit Message(tr("...Score dropped below %1 and was not restored: %2 in %3")
+					                 .arg(score_to_text(abs_score))
+					                 .arg(best_move)
+					                 .arg(move_stack),
+					             MessageType::warning);
 			}
 			if (solver_status != SolverStatus::Manual) {
 				stopEngine();
