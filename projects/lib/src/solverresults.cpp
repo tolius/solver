@@ -254,7 +254,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 		if (!moves.empty())
 		{
 			size_t num_pieces = board->numPieces();
-			if (num_pieces <= variant::TB_PIECES)
+			if (num_pieces <= ::variant::TB_PIECES)
 			{
 				using namespace egtb;
 				v_num_overridden_TBs++;
@@ -298,10 +298,10 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 				{
 					board->makeMove(move);
 					size_t num_next_pieces = board->numPieces();
-					if (num_next_pieces > variant::TB_PIECES)
+					if (num_next_pieces > ::variant::TB_PIECES)
 					{
 						bool is_tb = false;
-						if (num_next_pieces == variant::TB_PIECES + 1 && next_score == UNKNOWN_SCORE)
+						if (num_next_pieces == ::variant::TB_PIECES + 1 && next_score == UNKNOWN_SCORE)
 						{
 							// Check if all the following positions are from TB
 							auto [next_moves, _] = get_endgame_moves(board);
@@ -309,7 +309,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 							{
 								board->makeMove(m.move(board));
 								size_t num_pieces = board->numPieces();
-								is_tb = (num_pieces <= variant::TB_PIECES);
+								is_tb = (num_pieces <= ::variant::TB_PIECES);
 								board->undoMove();
 								if (!is_tb)
 									break;
@@ -391,7 +391,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 			/// EGTB
 			to_save = false;
 			size_t num_pieces = board->numPieces();
-			if (num_pieces <= variant::TB_PIECES)
+			if (num_pieces <= ::variant::TB_PIECES)
 			{
 				using namespace egtb;
 				auto [pos, st] = boardToPosition(board);
@@ -433,7 +433,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 					bool to_add_tb = !TO_CHECK_TB;
 					if (TO_CHECK_TB)
 					{
-						qint16 tb_score = MATE_VALUE - variant::tb_win_moves(tb_val);
+						qint16 tb_score = MATE_VALUE - ::variant::tb_win_moves(tb_val);
 						if (prev_move_score + 1 != tb_score) {
 							emit_message(QString("%1 != %2 for 2 plies back: %3").arg(prev_move_score + 1).arg(tb_score).arg(get_move_stack(board)));
 							//return { false, 0, 0 };
@@ -461,7 +461,7 @@ std::tuple<bool, qint16, quint32> SolverResults::verify_move(bool is_our_turn)
 	}
 	else
 	{
-		if constexpr (variant::is_atomic)
+		if constexpr (::variant::is_atomic)
 		{
 			// Atomic: the game ends right after our move (antichess: on our turn, see above)
 			auto result = board->result();
@@ -650,7 +650,7 @@ void SolverResults::shorten_move()
 	bool is_their_turn = (board->sideToMove() != our_color);
 	if (is_their_turn)
 	{
-		if constexpr (variant::is_atomic)
+		if constexpr (::variant::is_atomic)
 		{
 			// Atomic: the game ends right after our move (antichess: on our turn, see below)
 			auto result = board->result();

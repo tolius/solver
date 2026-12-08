@@ -276,7 +276,7 @@ QString get_move_stack(Chess::Board* game_board, bool add_fen, int move_limit)
 	using namespace Chess;
 	QStringList moves;
 	auto& move_data = game_board->MoveHistory();
-	std::shared_ptr<Board> board(BoardFactory::create(variant::NAME));
+	std::shared_ptr<Board> board(BoardFactory::create(::variant::NAME));
 	board->setFenString(game_board->defaultFenString());
 	int num = 0;
 	for (auto& md : move_data)
@@ -295,7 +295,7 @@ QString get_move_stack(Chess::Board* game_board, bool add_fen, int move_limit)
 		return fen + moves.join(' ');
 	}
 	if (move_limit == 999)
-		return QString(variant::PGN_TAG) + " " + moves.join(' ');
+		return QString(::variant::PGN_TAG) + " " + moves.join(' ');
 	return moves.join(' ');
 }
 
@@ -337,7 +337,7 @@ QString line_to_string(const Line& line, std::shared_ptr<Chess::Board> start_pos
 	}
 	else
 	{
-		board.reset(BoardFactory::create(variant::NAME));
+		board.reset(BoardFactory::create(::variant::NAME));
 		board->setFenString(board->defaultFenString());
 	}
 	for (const auto& move : line)
@@ -361,7 +361,7 @@ std::tuple<QString, std::shared_ptr<Chess::Board>> compose_string(const Line& li
 {
 	QStringList san_moves;
 	using namespace Chess;
-	shared_ptr<Board> board(BoardFactory::create(variant::NAME));
+	shared_ptr<Board> board(BoardFactory::create(::variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (const auto& move : line)
 	{
@@ -397,7 +397,7 @@ std::tuple<Line, bool> parse_line(const QString& line, const QString& opening, s
 	}
 	else
 	{
-		board.reset(BoardFactory::create(variant::NAME));
+		board.reset(BoardFactory::create(::variant::NAME));
 		board->setFenString(board->defaultFenString());
 	}
 	for (const auto& san : san_moves)
@@ -439,7 +439,7 @@ std::tuple<Line, bool> parse_line(const QString& line, const QString& opening, s
 std::tuple<Line, std::shared_ptr<Chess::Board>> parse_line(const QString& line, bool ignore_incorrect_data)
 {
 	using namespace Chess;
-	std::shared_ptr<Board> board(BoardFactory::create(variant::NAME));
+	std::shared_ptr<Board> board(BoardFactory::create(::variant::NAME));
 	board->setFenString(board->defaultFenString());
 	auto [moves, _] = parse_line(line, "", board, false, ignore_incorrect_data);
 	return { moves, board };
@@ -450,7 +450,7 @@ std::tuple<Line, std::shared_ptr<Chess::Board>> parse_moves(QString text, const 
 	if (text.isEmpty())
 		return { Line(), nullptr };
 
-	static const QString tag = variant::PGN_TAG;
+	static const QString tag = ::variant::PGN_TAG;
 	int i1 = text.indexOf(tag);
 	if (i1 >= 0)
 	{
@@ -589,8 +589,8 @@ std::tuple<std::list<SolverMove>, uint8_t> get_endgame_moves(std::shared_ptr<Che
 				// The score is the number of our moves to win: antichess wins (tb_val) are even
 				// (the game ends on the winner's turn), atomic wins are odd (it ends right after
 				// the winner's move), so that "#1" is antichess tb_val 2 and atomic 1
-				constexpr static int16_t add_ply = variant::is_atomic ? 2 : 1;
-				constexpr static int16_t add_ply_loss = variant::is_atomic ? 0 : 1;
+				constexpr static int16_t add_ply = ::variant::is_atomic ? 2 : 1;
+				constexpr static int16_t add_ply_loss = ::variant::is_atomic ? 0 : 1;
 				int16_t score = (value_i > 0) ? (MATE_VALUE - (value_i + add_ply_loss) / 2) : (-MATE_VALUE - (value_i - add_ply) / 2);
 				moves.emplace_back(move, board, -score, depth_time(dtz_i));
 			}
@@ -630,7 +630,7 @@ bool init_EGTB()
 			if (extension == TB_Reader::file_extension_compressed)
 			{
 				string tb_name = path.stem().generic_string();
-				if (tb_name.length() > variant::TB_PIECES + 1)
+				if (tb_name.length() > ::variant::TB_PIECES + 1)
 					special_endgames.insert(tb_name);
 			}
 		}

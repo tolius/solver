@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16.0)
 if (WIN32)
 	set(ARCH_FLAGS "AVX2")
 else()
-	set(ARCH_FLAGS "native")
+	set(ARCH_FLAGS "x86-64-v3")
 endif()
 
 # Variant of the build (one per build): ANTI (antichess, executable solver_antichess) or

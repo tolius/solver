@@ -698,15 +698,15 @@ void Evaluation::onEngineReady()
 			int num = str_num.toInt(&ok);
 			if (ok && variant::is_atomic) {
 				engine_version =
-				      (num == 261118)                  ? 9 // 48-bit TT keys
-				    : (261018 <= num && num < 261025)  ? 7 // atomic EGTB, 3-5 pieces
+				      (261118 <= num && num <= 261208) ? 9 // 48-bit TT keys
+				    : (261018 <= num && num <= 261025) ? 7 // atomic EGTB, 3-5 pieces
 				                                       : UNKNOWN_ENGINE_VERSION;
 				engine_name = engine_name.left(i + 1) + str_num;
 				ui->label_Engine->setText(engine_name);
 			}
 			else if (ok) {
 				engine_version =
-				      (num == 261118)                  ? 9 // 48-bit TT keys (8 = 7 with NNUE)
+				      (261118 <= num && num <= 261208) ? 9 // 48-bit TT keys
 				    : (261018 <= num && num <= 261025) ? 7 // fix best move output, add prove command, root split
 				    : (240903 <= num && num <= 240910) ? 5 // fix static eval overflow
 				    : (240701 <= num && num <= 240831) ? 4 // fix en passant in endgames
@@ -1355,7 +1355,7 @@ void Evaluation::startLL()
 		return;
 
 	uint32_t total_nodes = ui->spin_LLnodes->value() * 1'000'000;
-	Chess::Side win_side = (solver && solver->solution()) ? solver->solution()->winSide() : Chess::Side::White;
+	Chess::Side win_side = (solver && solver->solution()) ? solver->solution()->winSide() : Chess::Side(Chess::Side::White);
 	ll->start(board, total_nodes, move_labels.size(), win_side);
 	updateStartStop();
 	updateClearCaches();

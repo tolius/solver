@@ -80,15 +80,15 @@ Solver::Solver(std::shared_ptr<Solution> solution)
 	s.multiPV_boost_depth = 20;
 	s.multiPV_2_num = 18;
 	// atomic: shorter multi-PV stages (many moves have high scores)
-	s.multiPV_2_stop_time = variant::is_atomic ? 4 : int(s.std_engine_time * 0.10f);
-	s.multiPV_stop_time = variant::is_atomic ? 8 : int(s.std_engine_time * 0.50f); // 20
+	s.multiPV_2_stop_time = ::variant::is_atomic ? 4 : int(s.std_engine_time * 0.10f);
+	s.multiPV_stop_time = ::variant::is_atomic ? 8 : int(s.std_engine_time * 0.50f); // 20
 	s.multiPV_stop_score = MATE_VALUE - 8;
 	s.multiPV_threshold_time = 15;
 	s.proof_time = 3;
 	endgame5_score_limit = MATE_VALUE - limit_win; // -20  // MATE_VALUE - 0 --> to evaluate all known 5-men endgames
 	to_recheck_endgames = false;
 	rechecked_good_endgames = 0;
-	is_solver_Watkins = variant::HAS_WATKINS;
+	is_solver_Watkins = ::variant::HAS_WATKINS;
 	//use_extended_solution_first = true;
 	to_save_extended_solution = true;
 	to_copy_only_moves = true;
@@ -140,7 +140,7 @@ Solver::~Solver()
 
 void Solver::init()
 {
-	board.reset(Chess::BoardFactory::create(variant::NAME));
+	board.reset(Chess::BoardFactory::create(::variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (const auto& move : sol->opening)
 		board->makeMove(move);
@@ -190,7 +190,7 @@ void Solver::set_level(bool upper_level)
 	sol->is_solver_upper_level = only_upper_level;
 	s.score_limit = only_upper_level ? (MATE_VALUE - limit_win) : (MATE_VALUE - 0);
 	score_hard_limit = only_upper_level ? (MATE_VALUE - 7) : (MATE_VALUE - 0);
-	s.std_engine_time = variant::is_atomic ? 290 : 190;
+	s.std_engine_time = ::variant::is_atomic ? 290 : 190;
 	// The base of the time limits of saved moves (the setting "Extra engine time" changes only
 	// the extra search time in Evaluation, so solved positions are not re-searched because of it)
 	s.add_engine_time = DEFAULT_EXTRA_ENGINE_TIME;
@@ -418,7 +418,7 @@ void Solver::start(pBoard start_pos, std::function<void(QString)> message, Solve
 	}
 	catch (stopProcessing e)
 	{
-		board.reset(Chess::BoardFactory::create(variant::NAME));
+		board.reset(Chess::BoardFactory::create(::variant::NAME));
 		board->setFenString(board->defaultFenString());
 		for (const auto& move : sol->opening)
 			board->makeMove(move);
@@ -638,7 +638,7 @@ void Solver::process_move(std::vector<pMove>& tree, SolverState& info)
 	};
 
 	bool is_their_turn = (board->sideToMove() != our_color);
-	if (variant::is_atomic && is_their_turn)
+	if (::variant::is_atomic && is_their_turn)
 	{
 		// Atomic: the game ends right after our move (antichess: on our turn, see below).
 		// Note: after an explosion the board can still list moves, so check the result first.
@@ -981,12 +981,12 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 	shared_ptr<Position> position;
 	shared_ptr<StateInfo> state;
 	size_t num_pieces = board->numPieces();
-	bool is_endgame = (num_pieces <= variant::TB_PIECES);
-	if (!is_endgame && !to_copy_solution && num_pieces == variant::TB_PIECES + 1) {
+	bool is_endgame = (num_pieces <= ::variant::TB_PIECES);
+	if (!is_endgame && !to_copy_solution && num_pieces == ::variant::TB_PIECES + 1) {
 		tie(position, state) = boardToPosition(board);
 		is_endgame = is_endgame_available(position);
 	}
-	if (solver_move && info.to_force_solver && info.alt_steps < max_alt_steps && !is_endgame && num_pieces > variant::TB_PIECES + 1) {
+	if (solver_move && info.to_force_solver && info.alt_steps < max_alt_steps && !is_endgame && num_pieces > ::variant::TB_PIECES + 1) {
 		// By default we do not use the solver move if there's a chance that it will lead to a very difficult endgame (num pieces <= TB_PIECES + 1)
 		best_move = get_saved();
 		if (!best_move)
@@ -1168,7 +1168,7 @@ void Solver::find_solution(SolverMove& move, SolverState& info, pMove& best_move
 			MessageType::bold);
 	}
 	if ((is_endgame && !evaluate_endgames
-			&& (num_pieces <= variant::TB_PIECES || (num_pieces == variant::TB_PIECES + 1 && !to_copy_solution && best_move->score() > endgame5_score_limit)))
+			&& (num_pieces <= ::variant::TB_PIECES || (num_pieces == ::variant::TB_PIECES + 1 && !to_copy_solution && best_move->score() > endgame5_score_limit)))
 		|| (info.is_alt() && info.alt_steps >= max_alt_steps))
 		move.set_score((is_endgame && to_copy_solution && best_move->score() == DRAW_EG) ? DRAW_EG : best_move->score() - 1);
 	else
@@ -1197,7 +1197,7 @@ void Solver::evaluate_position(SolverMove& move, SolverState& info, pMove& best_
 		best_move = only_move;
 	else {
 		// atomic: many moves have high scores, so a wide multi-PV search mostly wastes time
-		bool is_super_boost = !variant::is_atomic && solver_move && (is_solver_path || !is_solver_Watkins);
+		bool is_super_boost = !::variant::is_atomic && solver_move && (is_solver_path || !is_solver_Watkins);
 		engine_result.reset();
 		best_move = get_engine_move(move, info, is_super_boost);
 		engine_entry = engine_result; // before the alternatives are evaluated (they use engine_result too)
@@ -1542,9 +1542,9 @@ bool Solver::is_research_needed(const SolverMove& move, const SolverState& info)
 	if (it_researched != researched_positions.end() && it_researched->second >= move.score())
 		return false;
 	size_t num_pieces = board->numPieces();
-	if (num_pieces <= variant::TB_PIECES)
+	if (num_pieces <= ::variant::TB_PIECES)
 		return false;
-	if (num_pieces == variant::TB_PIECES + 1) {
+	if (num_pieces == ::variant::TB_PIECES + 1) {
 		auto [position, state] = boardToPosition(board);
 		if (is_endgame_available(position))
 			return false;
@@ -1674,7 +1674,7 @@ QString Solver::save_proof(const QStringList& lines, int mate, uint8_t engine_ve
 	num_proofs++;
 	quint32 depth = min(static_cast<quint32>(2 * mate), REAL_DEPTH_LIMIT);
 	quint32 learn = (static_cast<quint32>(s.proof_time) << 16) | (static_cast<quint32>(engine_version) << 8) | depth;
-	shared_ptr<Chess::Board> pos(Chess::BoardFactory::create(variant::NAME));
+	shared_ptr<Chess::Board> pos(Chess::BoardFactory::create(::variant::NAME));
 	vector<pair<quint64, SolutionEntry>> entries;
 	size_t num_errors = 0;
 	for (const auto& line : lines)
@@ -2263,7 +2263,7 @@ std::list<MoveEntry> Solver::entries(Chess::Board* pos) const
 		return entries;
 
 	using namespace Chess;
-	shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
+	shared_ptr<Board> temp_board(BoardFactory::create(::variant::NAME));
 	temp_board->setFenString(temp_board->defaultFenString());
 	for (const auto& move : sol->opening)
 		temp_board->makeMove(move);
@@ -2394,7 +2394,7 @@ std::vector<MoveInfo> Solver::moveList(Chess::Board* pos) const
 	auto& history = pos->MoveHistory();
 	moves.resize(history.size());
 	using namespace Chess;
-	shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
+	shared_ptr<Board> temp_board(BoardFactory::create(::variant::NAME));
 	temp_board->setFenString(temp_board->defaultFenString());
 	int i = 0;
 	for (const auto& move : sol->opening) {

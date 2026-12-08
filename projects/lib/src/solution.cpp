@@ -52,7 +52,7 @@ Solution::Solution(std::shared_ptr<SolutionData> data, const QString& basename, 
 		initFilenames();
 		QSettings s(path(FileType_spec), QSettings::IniFormat);
 		s.beginGroup("meta");
-		s.setValue(variant::SPEC_KEY, variant::NAME);
+		s.setValue(::variant::SPEC_KEY, ::variant::NAME);
 		s.setValue("opening", name);
 		saveBranchSettings(s, board);
 		if (!Watkins.isEmpty()) {
@@ -195,7 +195,7 @@ void Solution::updateInfo()
 		return;
 
 	using namespace Chess;
-	shared_ptr<Board> board(BoardFactory::create(variant::NAME));
+	shared_ptr<Board> board(BoardFactory::create(::variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (const auto& move : opening)
 		board->makeMove(move);
@@ -300,13 +300,13 @@ std::shared_ptr<Solution> Solution::load(const QString& filepath)
 		return nullptr;
 
 	// Solutions of other variants are skipped; a missing key means antichess
-	QString solution_variant = QSettings(filepath, QSettings::IniFormat).value(QString("meta/") + variant::SPEC_KEY, variant::SPEC_DEFAULT).toString();
-	if (solution_variant != variant::NAME)
+	QString solution_variant = QSettings(filepath, QSettings::IniFormat).value(QString("meta/") + ::variant::SPEC_KEY, ::variant::SPEC_DEFAULT).toString();
+	if (solution_variant != ::variant::NAME)
 		return nullptr;
 
 	QStringList san_moves;
 	Line opening;
-	shared_ptr<Chess::Board> board(Chess::BoardFactory::create(variant::NAME));
+	shared_ptr<Chess::Board> board(Chess::BoardFactory::create(::variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (auto& str_move : moves)
 	{
@@ -796,7 +796,7 @@ QString Solution::eSolutionInfo(Chess::Board* board)
 			return "";
 		}
 		using namespace Chess;
-		shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
+		shared_ptr<Board> temp_board(BoardFactory::create(::variant::NAME));
 		temp_board->setFenString(temp_board->defaultFenString());
 		QStringList san_moves;
 		for (const auto& pgMove : *moves)
@@ -1301,7 +1301,7 @@ std::vector<SolutionEntry> Solution::eSolutionEntries(Chess::Board* board, bool 
 						WatkinsStartingPly = static_cast<int>(opening_moves->size());
 						emit Message(QString("The starting ply for the Watkins solution changed to %1").arg(WatkinsStartingPly), MessageType::bold);
 					}
-					shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
+					shared_ptr<Board> temp_board(BoardFactory::create(::variant::NAME));
 					temp_board->setFenString(temp_board->defaultFenString());
 					WatkinsOpening.clear();
 					WatkinsOpeningSan = "";
@@ -1362,7 +1362,7 @@ std::vector<SolutionEntry> Solution::eSolutionEntries(Chess::Board* board, bool 
 			return entries;
 		}
 
-		shared_ptr<Board> temp_board(BoardFactory::create(variant::NAME));
+		shared_ptr<Board> temp_board(BoardFactory::create(::variant::NAME));
 		temp_board->setFenString(temp_board->defaultFenString());
 		assert(board->MoveHistory().size() >= WatkinsStartingPly);
 		for (int i = 0; i < WatkinsStartingPly; i++) {

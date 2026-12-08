@@ -42,7 +42,7 @@ std::shared_ptr<LosingLoeser> LosingLoeser::instance()
 }
 
 LosingLoeser::LosingLoeser()
-	: board(BoardFactory::create(variant::NAME))
+	: board(BoardFactory::create(::variant::NAME))
 	, max_moves(0)
 	, total_nodes(0)
 	, win_side(Chess::Side::White)
@@ -70,7 +70,7 @@ std::vector<move_t> LosingLoeser::set_position(Chess::Board* ref_board)
 	}
 	//if (num_moves % 2 == 1)
 	//	moves.push_back(LL_NULL_MOVE);
-	board.reset(BoardFactory::create(variant::NAME));
+	board.reset(BoardFactory::create(::variant::NAME));
 	board->setFenString(board->defaultFenString());
 	for (size_t i = 0; i < num_moves; i++)
 	{
